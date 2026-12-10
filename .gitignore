@@ -1,5 +1,5 @@
 .pre-commit-config.yaml
-dist
+/frontend/dist
 .pnpm-store/
 .pnpm-debug.log
 node_modules
@@ -8,12 +8,13 @@ node_modules
 *.ytdl
 *.part
 *.db
-downloads
+/downloads
 .DS_Store
 build/
-yt-dlp-webui
+/yt-dlp-webui
+/yt-dlp-web-ui
 session.dat
-config.yml
+/config.yml
 cookies.txt
 __debug*
 ui/

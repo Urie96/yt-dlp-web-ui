@@ -1,0 +1,15 @@
+server:
+  host: 127.0.0.1
+  port: 3033
+  queue_size: 2
+
+paths:
+  download_path: ./downloads
+  downloader_path: yt-dlp
+  local_database_path: .
+  # optional: yt-dlp JavaScript runtime for YouTube nsig, RUNTIME[:PATH]
+  # js_runtime_path: "deno:/usr/bin/deno"
+
+logging:
+  enable_file_logging: false
+  log_path: ./yt-dlp-webui.log
