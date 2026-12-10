@@ -16,6 +16,8 @@ type Service struct {
 	runner task.TaskRunner
 }
 
+const defaultCronExpr = "*/5 * * * *"
+
 func New(r domain.Repository, runner task.TaskRunner) domain.Service {
 	s := &Service{
 		r:      r,
@@ -105,7 +107,7 @@ func (s *Service) List(ctx context.Context, start int64, limit int) (
 // Submit implements domain.Service.
 func (s *Service) Submit(ctx context.Context, sub *domain.Subscription) (*domain.Subscription, error) {
 	if sub.CronExpr == "" {
-		sub.CronExpr = "*/5 * * * *"
+		sub.CronExpr = defaultCronExpr
 	}
 
 	_, err := cron.ParseStandard(sub.CronExpr)
@@ -118,18 +120,35 @@ func (s *Service) Submit(ctx context.Context, sub *domain.Subscription) (*domain
 		Params:   sub.Params,
 		CronExpr: sub.CronExpr,
 	})
-
-	retval := fromDB(subDB)
-
-	if err := s.runner.Submit(sub); err != nil {
+	if err != nil {
 		return nil, err
 	}
 
-	return &retval, err
+	// schedule the row we actually stored: it carries the generated id, which
+	// is what StopTask is later called with
+	retval := fromDB(subDB)
+	if err := s.runner.Submit(&retval); err != nil {
+		// do not leave a subscription that will never run in the database
+		if delErr := s.r.Delete(ctx, retval.Id); delErr != nil {
+			return nil, errors.Join(err, delErr)
+		}
+
+		return nil, err
+	}
+
+	return &retval, nil
 }
 
 // UpdateByExample implements domain.Service.
 func (s *Service) UpdateByExample(ctx context.Context, example *domain.Subscription) error {
+	if example.Id == "" {
+		return errors.New("missing subscription id")
+	}
+
+	if example.CronExpr == "" {
+		example.CronExpr = defaultCronExpr
+	}
+
 	_, err := cron.ParseStandard(example.CronExpr)
 	if err != nil {
 		return errors.Join(errors.New("failed parsing cron expression"), err)
@@ -137,5 +156,11 @@ func (s *Service) UpdateByExample(ctx context.Context, example *domain.Subscript
 
 	e := toDB(example)
 
-	return s.r.UpdateByExample(ctx, &e)
+	if err := s.r.UpdateByExample(ctx, &e); err != nil {
+		return err
+	}
+
+	// reschedule: Submit replaces the running task with the same id, so the
+	// new cron expression/params take effect without a restart
+	return s.runner.Submit(example)
 }
