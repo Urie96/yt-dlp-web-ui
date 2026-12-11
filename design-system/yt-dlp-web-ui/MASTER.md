@@ -312,3 +312,19 @@ own surface (light: `#FFFFFF`, dark: `#1B2336`). That rules out MUI's lighter ra
 Source of truth: `accentPalette` in `frontend/src/utils.ts`, labels in
 `accentLabels` (`atoms/settings.ts`). Verified with axe-core: 8 accents × 2 modes on the
 settings route, 0 violations.
+
+### Primary action and the app bar
+
+- **No hover-only interaction for anything important.** The previous SpeedDial hid 新下载 behind
+  hover; the popup collapsed whenever the pointer left the corner, so a high-frequency action
+  was two steps + a precise drag away (guide: *Hover vs Tap*, severity High).
+- 新建下载 is now a contained `Button` at the trailing edge of the app bar (icon-only `+` below
+  600px): one click, fixed position, keyboard reachable, available on every route.
+- Secondary actions (视图切换 / 模板编辑器 / 打包下载 / 清除已完成 / 全部中止) are real menu items
+  with icons and text inside a `⋮` overflow menu — no tooltip-only labels.
+- 全部中止 asks for confirmation (guide: *Confirmation Dialogs*, severity High); the other menu
+  actions give a toast on completion (guide: *Success Feedback*).
+- The theme picker left the sidebar nav list (it read as a destination and cycled blindly) and
+  became an app-bar icon + menu with the current choice marked `selected`.
+- Anything rendering a dialog that reads async atoms must sit inside `<Suspense>`; without it
+  React 19 surfaces "async/await is not yet supported in Client Components".

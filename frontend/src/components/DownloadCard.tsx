@@ -120,7 +120,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
           <Typography gutterBottom variant="h6" component="div">
             {ellipsis(title, 100)}
           </Typography>
-          <Stack direction="row" spacing={0.5} py={1} alignItems="center">
+          <Stack direction="row" spacing={0.5} py={1} alignItems="center" flexWrap="wrap">
             <StatusChip download={download} />
             {isErrored
               ? <Typography variant="body2" color="error">
@@ -136,7 +136,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
                   </Typography>
                 </>
             }
-            <Typography>
+            <Typography sx={{ whiteSpace: 'nowrap' }}>
               {formatSize(download.info.filesize_approx ?? 0)}
             </Typography>
             <ResolutionBadge resolution={download.info.resolution} />

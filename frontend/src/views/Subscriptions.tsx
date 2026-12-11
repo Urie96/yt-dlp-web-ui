@@ -1,3 +1,4 @@
+import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EditIcon from '@mui/icons-material/Edit'
 import {
@@ -6,7 +7,7 @@ import {
   Container,
   Paper,
   Table, TableBody, TableCell, TableContainer,
-  TableHead, TablePagination, TableRow
+  TableHead, TablePagination, TableRow, Typography
 } from '@mui/material'
 import { matchW } from 'fp-ts/lib/Either'
 import { pipe } from 'fp-ts/lib/function'
@@ -17,7 +18,6 @@ import LoadingBackdrop from '../components/LoadingBackdrop'
 import NoSubscriptions from '../components/subscriptions/NoSubscriptions'
 import SubscriptionsDialog from '../components/subscriptions/SubscriptionsDialog'
 import SubscriptionsEditDialog from '../components/subscriptions/SubscriptionsEditDialog'
-import SubscriptionsSpeedDial from '../components/subscriptions/SubscriptionsSpeedDial'
 import { useToast } from '../hooks/toast'
 import useFetch from '../hooks/useFetch'
 import { ffetch } from '../lib/httpClient'
@@ -61,8 +61,6 @@ const SubscriptionsView: React.FC = () => {
     <>
       <LoadingBackdrop isLoading={!subs || isPending} />
 
-      <SubscriptionsSpeedDial onOpen={() => setOpenDialog(s => !s)} />
-
       <SubscriptionsEditDialog
         subscription={selectedSubscription}
         onClose={() => {
@@ -75,9 +73,27 @@ const SubscriptionsView: React.FC = () => {
         refecth()
       }} />
 
-      {!subs || subs.data.length === 0 ?
-        <NoSubscriptions /> :
-        <Container maxWidth="xl" sx={{ mt: 4, mb: 8 }}>
+      <Container maxWidth="xl" sx={{ mt: 4, mb: 8 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+            mb: 2,
+          }}
+        >
+          <Typography variant="h6" component="h2">订阅</Typography>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setOpenDialog(true)}
+          >
+            新建订阅
+          </Button>
+        </Box>
+        {!subs || subs.data.length === 0 ?
+          <NoSubscriptions /> :
           <Paper sx={{
             p: 2.5,
             display: 'flex',
@@ -146,8 +162,8 @@ const SubscriptionsView: React.FC = () => {
               rowsPerPageOptions={[9, 10, 25, 50, 100]}
               onRowsPerPageChange={(e) => { setLimit(parseInt(e.target.value)) }}
             />
-          </Paper>
-        </Container>}
+          </Paper>}
+      </Container>
     </>
   )
 }

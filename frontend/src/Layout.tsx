@@ -6,7 +6,7 @@ import Menu from '@mui/icons-material/Menu'
 import SettingsIcon from '@mui/icons-material/Settings'
 import TerminalIcon from '@mui/icons-material/Terminal'
 import UpdateIcon from '@mui/icons-material/Update'
-import { Box, Divider, useMediaQuery } from '@mui/material'
+import { Box, Divider, Stack, useMediaQuery } from '@mui/material'
 import CssBaseline from '@mui/material/CssBaseline'
 import IconButton from '@mui/material/IconButton'
 import List from '@mui/material/List'
@@ -20,11 +20,12 @@ import { useAtomValue } from 'jotai'
 import { useMemo, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { settingsState } from './atoms/settings'
+import AppActions from './components/AppActions'
 import AppBar from './components/AppBar'
 import Drawer from './components/Drawer'
 import Footer from './components/Footer'
 import EventStreamSubscriber from './components/EventStreamSubscriber'
-import ThemeToggler from './components/ThemeToggler'
+import ThemeMenu from './components/ThemeMenu'
 import Toaster from './providers/ToasterProvider'
 import { makeTheme } from './theme'
 
@@ -83,7 +84,6 @@ export default function Layout() {
           </ListItemButton>
         )
       })}
-      <ThemeToggler open={labelsVisible} />
     </List>
   )
 
@@ -120,6 +120,10 @@ export default function Layout() {
             >
               {settings.appTitle}
             </Typography>
+            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0 }}>
+              <ThemeMenu />
+              <AppActions />
+            </Stack>
           </Toolbar>
         </AppBar>
         {isMobile

@@ -4,7 +4,6 @@ import {
 import { loadingAtom } from '../atoms/ui'
 import Downloads from '../components/Downloads'
 import DownloadsToolbar from '../components/DownloadsToolbar'
-import HomeActions from '../components/HomeActions'
 import LoadingBackdrop from '../components/LoadingBackdrop'
 import Splash from '../components/Splash'
 import { useAtomValue } from 'jotai'
@@ -18,7 +17,6 @@ export default function Home() {
       <Splash />
       <DownloadsToolbar />
       <Downloads />
-      <HomeActions />
     </Container>
   )
 }
