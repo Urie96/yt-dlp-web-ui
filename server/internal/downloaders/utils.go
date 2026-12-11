@@ -102,6 +102,40 @@ var allowedFlags = map[string]bool{
 	"--verbose":                        true,
 }
 
+// legacyExecArgs reports whether params holds a complete yt-dlp command line:
+// older versions persisted the arguments built at start time, including the
+// ones this server appends itself.
+func legacyExecArgs(params []string) bool {
+	return slices.Contains(params, "--no-exec")
+}
+
+// stripServerArgs removes the arguments this server builds itself from a
+// legacy command line, keeping the ones the user asked for.
+func stripServerArgs(params []string) []string {
+	out := make([]string, 0, len(params))
+
+	for i := 0; i < len(params); i++ {
+		p := params[i]
+
+		switch p {
+		case "--newline", "--no-colors", "--no-playlist", "--no-exec":
+			continue
+		case "--js-runtimes", "--progress-template", "--remote-components", "-o", "--cookies":
+			i++ // drop the flag value too
+			continue
+		}
+
+		// the URL comes back from the download metadata
+		if i == 0 && strings.HasPrefix(p, "http") {
+			continue
+		}
+
+		out = append(out, p)
+	}
+
+	return out
+}
+
 func argsSanitizer(params []string) ([]string, error) {
 	params = slices.DeleteFunc(params, func(e string) bool {
 		match, _ := regexp.MatchString(`(\$\{)|(\&\&)`, e)

@@ -257,7 +257,11 @@ func (m *Store) Restore(mq *queue.MessageQueue) {
 			restored = d
 			restored.SetOnChange(func() { m.markDirty(restored.GetId()) })
 			m.table[snap.Id] = restored
-			if !restored.IsCompleted() {
+
+			// only jobs that were still in flight when the state was saved are
+			// queued again: re-running a finished (or failed) download would
+			// download it twice or replay an error the user already saw
+			if !restored.IsCompleted() && isInFlight(restored) {
 				mq.Publish(restored)
 			}
 		}
@@ -282,4 +286,15 @@ func (m *Store) Snapshot() error {
 		}
 		return nil
 	})
+}
+
+// isInFlight reports whether a restored download still needs to run: pending
+// jobs were queued when the state was saved, downloading ones were cut short.
+func isInFlight(d downloaders.Downloader) bool {
+	switch d.Status().Progress.Status {
+	case internal.StatusPending, internal.StatusDownloading:
+		return true
+	default:
+		return false
+	}
 }

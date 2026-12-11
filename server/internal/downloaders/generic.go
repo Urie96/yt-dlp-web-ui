@@ -69,10 +69,16 @@ func NewGenericDownload(url string, params []string) Downloader {
 func (g *GenericDownloader) Start() error {
 	g.SetPending(true)
 
-	params, err := argsSanitizer(g.params())
+	userParams, err := argsSanitizer(g.params())
 	if err != nil {
 		return err
 	}
+
+	// yt-dlp runs with the user's flags plus the ones this server always
+	// passes. Only the former are kept in the snapshot, so a restored
+	// download is sanitized and rebuilt from scratch instead of replaying a
+	// command line that contains flags the sanitizer rejects.
+	params := slices.Clone(userParams)
 
 	// feed yt-dlp the cookies saved from the web UI, when available
 	params = append(params, config.Instance().CookiesArgs()...)
@@ -129,7 +135,7 @@ func (g *GenericDownloader) Start() error {
 	params = append(baseParams, params...)
 	params = append(params, "--no-exec")
 
-	g.setState(out, params)
+	g.setState(out, userParams)
 
 	slog.Info("requesting download", slog.String("url", g.URL), slog.Any("params", params))
 
@@ -264,6 +270,7 @@ func (g *GenericDownloader) Status() internal.ProcessSnapshot {
 		Progress:       progress,
 		Output:         g.outputSnapshot(),
 		Params:         g.params(),
+		Completed:      g.isCompleted(),
 		DownloaderName: "generic",
 	}
 }
@@ -341,10 +348,21 @@ func (g *GenericDownloader) RestoreFromSnapshot(snap *internal.ProcessSnapshot) 
 	g.URL = s.Info.URL
 	g.Metadata = s.Info
 
+	params := s.Params
+	if legacyExecArgs(params) {
+		// snapshots written by older versions hold the full yt-dlp command
+		// line: keep the user's flags, the server rebuilds the rest
+		params = stripServerArgs(params)
+	}
+
 	g.stateMu.Lock()
 	g.output = s.Output
-	g.Params = s.Params
+	g.Params = params
 	g.stateMu.Unlock()
+
+	g.mutex.Lock()
+	g.Completed = s.Completed
+	g.mutex.Unlock()
 
 	g.progressMu.Lock()
 	g.progress = s.Progress

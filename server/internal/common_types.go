@@ -41,6 +41,7 @@ type ProcessSnapshot struct {
 	Info           common.DownloadMetadata `json:"info"`
 	Output         DownloadOutput          `json:"output"`
 	Params         []string                `json:"params"`
+	Completed      bool                    `json:"completed"`
 	DownloaderName string                  `json:"downloader_name"`
 }
 
