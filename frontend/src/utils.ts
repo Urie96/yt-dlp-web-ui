@@ -1,4 +1,13 @@
-import { blue, red } from '@mui/material/colors'
+import {
+  amber,
+  blue,
+  deepOrange,
+  green,
+  pink,
+  purple,
+  red,
+  teal
+} from '@mui/material/colors'
 import { pipe } from 'fp-ts/lib/function'
 import { Accent, ThemeNarrowed } from './atoms/settings'
 import { ProcessStatus, RPCResult } from './types'
@@ -76,16 +85,32 @@ export const base64URLEncode = (s: string) => pipe(
   encodeURIComponent
 )
 
-export const getAccentValue = (accent: Accent, mode: ThemeNarrowed) => {
-  switch (accent) {
-    case 'default':
-      return mode === 'light' ? blue[700] : blue[300]
-    case 'red':
-      return mode === 'light' ? red[600] : red[400]
-    default:
-      return mode === 'light' ? blue[700] : blue[300]
-  }
+/**
+ * Accent shades per mode.
+ *
+ * The accent is also used as text (text buttons, focused labels) and as a 1px
+ * indicator, so every value has to clear 4.5:1 against its own surface:
+ * - light: on `#FFFFFF` paper
+ * - dark:  on `#1B2336` paper
+ *
+ * That rules out MUI's lighter yellow/orange ramps: `amber[800]` is only 2.28:1
+ * on white, `deepOrange[700]` 3.9:1, `purple[300]` 4.4:1 on our dark paper.
+ */
+const accentPalette: Record<Accent, Record<ThemeNarrowed, string>> = {
+  default: { light: blue[700], dark: blue[300] },
+  red: { light: red[700], dark: red[300] },
+  orange: { light: deepOrange[900], dark: deepOrange[300] },
+  // MUI has no amber shade dark enough for light mode; use the same tone the
+  // light-theme warning token uses.
+  amber: { light: '#B45309', dark: amber[300] },
+  green: { light: green[800], dark: green[300] },
+  teal: { light: teal[700], dark: teal[300] },
+  purple: { light: purple[600], dark: purple[200] },
+  pink: { light: pink[600], dark: pink[300] },
 }
+
+export const getAccentValue = (accent: Accent, mode: ThemeNarrowed) =>
+  accentPalette[accent]?.[mode] ?? accentPalette.default[mode]
 export const isCompleted = (r: RPCResult) =>
   r.progress.process_status === ProcessStatus.COMPLETED
   || r.progress.percentage === '-1'

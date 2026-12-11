@@ -8,8 +8,29 @@ import { atom } from 'jotai'
 export type Theme = 'light' | 'dark' | 'system'
 export type ThemeNarrowed = 'light' | 'dark'
 
-export const accents = ['default', 'red'] as const
+export const accents = [
+  'default',
+  'red',
+  'orange',
+  'amber',
+  'green',
+  'teal',
+  'purple',
+  'pink',
+] as const
 export type Accent = (typeof accents)[number]
+
+/** Chinese labels for the accent picker. */
+export const accentLabels: Record<Accent, string> = {
+  default: '默认蓝',
+  red: '红',
+  orange: '橙',
+  amber: '金',
+  green: '绿',
+  teal: '青',
+  purple: '紫',
+  pink: '粉',
+}
 
 export interface SettingsState {
   serverAddr: string

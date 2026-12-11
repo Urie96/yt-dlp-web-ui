@@ -290,3 +290,25 @@ around `ListItemButton` (use `component={Link}` + `selected`).
   faded, never clipped), temporary drawer below 600px — the rail was eating 18% of a 390px
   viewport.
 - Audit status: axe-core 0 violations on all five routes in both modes.
+
+### Accent colours
+
+`palette.primary` is the user-selected accent (`settings.accent`), so it is also used as **text**
+(text buttons, focused labels) and as a 1px indicator — every value must clear 4.5:1 against its
+own surface (light: `#FFFFFF`, dark: `#1B2336`). That rules out MUI's lighter ramps
+(`amber[800]` 2.28:1 on white, `deepOrange[700]` 3.9:1, `purple[300]` 4.4:1 on dark paper).
+
+| Accent | Label | Light | Dark |
+|---|---|---|---|
+| `default` | 默认蓝 | `blue 700` | `blue 300` |
+| `red` | 红 | `red 700` | `red 300` |
+| `orange` | 橙 | `deepOrange 900` | `deepOrange 300` |
+| `amber` | 金 | `#B45309` | `amber 300` |
+| `green` | 绿 | `green 800` | `green 300` |
+| `teal` | 青 | `teal 700` | `teal 300` |
+| `purple` | 紫 | `purple 600` | `purple 200` |
+| `pink` | 粉 | `pink 600` | `pink 300` |
+
+Source of truth: `accentPalette` in `frontend/src/utils.ts`, labels in
+`accentLabels` (`atoms/settings.ts`). Verified with axe-core: 8 accents × 2 modes on the
+settings route, 0 violations.

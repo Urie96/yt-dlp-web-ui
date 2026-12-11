@@ -1,4 +1,5 @@
 import {
+  Box,
   Checkbox,
   Container,
   FormControl,
@@ -13,7 +14,7 @@ import {
   Switch,
   TextField,
   Typography,
-  capitalize
+  useTheme
 } from '@mui/material'
 import { useAtom } from 'jotai'
 import { Suspense, useEffect, useMemo, useState } from 'react'
@@ -27,6 +28,7 @@ import {
 import {
   Accent,
   Theme,
+  accentLabels,
   accentState,
   accents,
   appTitleState,
@@ -42,7 +44,7 @@ import {
 } from '../atoms/settings'
 import CookiesTextField from '../components/CookiesTextField'
 import { useToast } from '../hooks/toast'
-import { validateDomain, validateIP } from '../utils'
+import { getAccentValue, validateDomain, validateIP } from '../utils'
 
 // NEED ABSOLUTELY TO BE SPLIT IN MULTIPLE COMPONENTS
 export default function Settings() {
@@ -59,6 +61,8 @@ export default function Settings() {
 
   const [appTitle, setApptitle] = useAtom(appTitleState)
   const [accent, setAccent] = useAtom(accentState)
+  // `theme` below is the persisted preference, so the MUI object needs its own name.
+  const muiTheme = useTheme()
 
   const [theme, setTheme] = useAtom(themeState)
 
@@ -206,7 +210,7 @@ export default function Settings() {
               <InputLabel id="theme-label">{"主题"}</InputLabel>
               <Select
                 labelId="theme-label"
-                defaultValue={theme}
+                value={theme}
                 label={"主题"}
                 onChange={handleThemeChange}
               >
@@ -221,13 +225,25 @@ export default function Settings() {
               <InputLabel id="accent-label">{"强调色"}</InputLabel>
               <Select
                 labelId="accent-label"
-                defaultValue={accent}
+                value={accent}
                 label={"强调色"}
                 onChange={(e) => setAccent(e.target.value as Accent)}
               >
-                {accents.map((accent) => (
-                  <MenuItem key={accent} value={accent}>
-                    {capitalize(accent)}
+                {accents.map((option) => (
+                  <MenuItem key={option} value={option}>
+                    <Box
+                      component="span"
+                      sx={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: '50%',
+                        mr: 1,
+                        flexShrink: 0,
+                        backgroundColor: getAccentValue(option, muiTheme.palette.mode),
+                      }}
+                      aria-hidden="true"
+                    />
+                    {accentLabels[option]}
                   </MenuItem>
                 ))}
               </Select>
