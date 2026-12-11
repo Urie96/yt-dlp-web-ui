@@ -9,7 +9,9 @@ const SubscriptionsSpeedDial: React.FC<Props> = ({ onOpen }) => {
 
   return (
     <SpeedDial
-      ariaLabel="订阅操作"
+      // See HomeSpeedDial: the derived menu id must stay ASCII.
+      ariaLabel="subscription-actions"
+      FabProps={{ 'aria-label': '订阅操作' }}
       sx={{ position: 'absolute', bottom: 64, right: 24 }}
       icon={<SpeedDialIcon />}
     >

@@ -1,4 +1,6 @@
+import SmartDisplayIcon from '@mui/icons-material/SmartDisplay'
 import {
+  Box,
   Button,
   Card,
   CardActionArea,
@@ -8,7 +10,6 @@ import {
   Chip,
   IconButton,
   LinearProgress,
-  Skeleton,
   Stack,
   Tooltip,
   Typography
@@ -17,8 +18,18 @@ import { useAtomValue } from 'jotai'
 import { useCallback } from 'react'
 import { serverURL } from '../atoms/settings'
 import { ProcessStatus, RPCResult } from '../types'
-import { base64URLEncode, ellipsis, formatSize, formatSpeedMiB, mapProcessStatus } from '../utils'
+import {
+  base64URLEncode,
+  downloadTitle,
+  ellipsis,
+  formatSize,
+  formatSpeedMiB,
+  isCompleted as isCompletedDownload,
+  isErrored as isErroredDownload,
+  statusLabel
+} from '../utils'
 import ResolutionBadge from './ResolutionBadge'
+import StatusChip from './StatusChip'
 import ClearIcon from '@mui/icons-material/Clear'
 import StopCircleIcon from '@mui/icons-material/StopCircle'
 import OpenInBrowserIcon from '@mui/icons-material/OpenInBrowser'
@@ -33,13 +44,8 @@ type Props = {
 const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
   const serverAddr = useAtomValue(serverURL)
 
-  const isCompleted = useCallback(
-    () => download.progress.process_status === ProcessStatus.COMPLETED
-      || download.progress.percentage === '-1',
-    [download.progress.process_status, download.progress.percentage]
-  )
-
-  const isErrored = download.progress.process_status === ProcessStatus.ERRORED
+  const isCompleted = () => isCompletedDownload(download)
+  const isErrored = isErroredDownload(download)
 
   const percentageToNumber = useCallback(
     () => isCompleted()
@@ -48,7 +54,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
     [download.progress.percentage, isCompleted]
   )
 
-  const title = download.info.title || download.info.url || '未知标题'
+  const title = downloadTitle(download)
   const errorMessage = download.progress.error ?? '未知错误'
 
   const viewFile = (path: string) => {
@@ -63,23 +69,50 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
 
   return (
     <Card>
-      <CardActionArea onClick={() => {
-        navigator.clipboard.writeText(download.info.url)
-        onCopy()
-      }}>
+      <CardActionArea
+        onClick={() => {
+          navigator.clipboard.writeText(download.info.url)
+          onCopy()
+        }}
+        aria-label={`复制「${title}」的源链接`}
+      >
         {download.info.thumbnail !== '' ?
           <CardMedia
             component="img"
-            height={180}
             image={download.info.thumbnail}
+            alt=""
+            sx={{
+              aspectRatio: '16 / 9',
+              width: '100%',
+              maxHeight: 240,
+              objectFit: 'cover',
+              display: 'block',
+            }}
           /> :
-          <Skeleton variant="rectangular" height={180} />
+          // No thumbnail: keep the same footprint as the image so the grid
+          // never reflows, but stay flat instead of pulsing forever.
+          <Box
+            sx={{
+              height: 120,
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'action.hover',
+            }}
+          >
+            <SmartDisplayIcon
+              sx={{ fontSize: 32, color: 'text.secondary', opacity: 0.5 }}
+              aria-hidden="true"
+            />
+          </Box>
         }
         {download.progress.percentage || isErrored ?
           <LinearProgress
             variant="determinate"
             value={percentageToNumber()}
             color={isErrored ? 'error' : isCompleted() ? 'success' : 'primary'}
+            aria-label={`下载进度 ${Math.round(percentageToNumber())}%`}
           /> :
           null
         }
@@ -88,15 +121,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
             {ellipsis(title, 100)}
           </Typography>
           <Stack direction="row" spacing={0.5} py={1} alignItems="center">
-            <Chip
-              label={
-                isCompleted()
-                  ? 'Completed'
-                  : mapProcessStatus(download.progress.process_status)
-              }
-              color={isErrored ? 'error' : isCompleted() ? 'success' : 'primary'}
-              size="small"
-            />
+            <StatusChip download={download} />
             {isErrored
               ? <Typography variant="body2" color="error">
                   {ellipsis(errorMessage, 60)}
@@ -123,6 +148,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
           <Tooltip title="从列表中清除">
             <IconButton
               onClick={onStop}
+              aria-label={`从列表中清除「${title}」`}
             >
               <ClearIcon />
             </IconButton>
@@ -131,6 +157,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
           <Tooltip title="停止此下载">
             <IconButton
               onClick={onStop}
+              aria-label={`停止「${title}」的下载`}
             >
               <StopCircleIcon />
             </IconButton>
@@ -141,6 +168,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
             <Tooltip title="下载此文件">
               <IconButton
                 onClick={() => downloadFile(download.output.savedFilePath)}
+                aria-label={`下载「${title}」的文件`}
               >
                 <SaveAltIcon />
               </IconButton>
@@ -148,6 +176,7 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
             <Tooltip title="在新标签页中打开">
               <IconButton
                 onClick={() => viewFile(download.output.savedFilePath)}
+                aria-label={`在新标签页打开「${title}」`}
               >
                 <OpenInBrowserIcon />
               </IconButton>

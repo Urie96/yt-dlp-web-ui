@@ -133,7 +133,7 @@ export default function Settings() {
           minHeight: 240,
         }}
       >
-        <Typography pb={2} variant="h6" color="primary">
+        <Typography pb={2} variant="h6" component="h2">
           {"设置"}
         </Typography>
         <Grid container spacing={2}>
@@ -166,7 +166,7 @@ export default function Settings() {
             />
           </Grid>
           <Grid item xs={12}>
-            <Typography variant="h6" color="primary" sx={{ mb: 0.5 }}>
+            <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>
               反向代理
             </Typography>
             <FormControlLabel
@@ -197,14 +197,15 @@ export default function Settings() {
             />
           </Grid>
         </Grid>
-        <Typography variant="h6" color="primary" sx={{ mt: 0.5, mb: 2 }}>
+        <Typography variant="h6" component="h2" sx={{ mt: 0.5, mb: 2 }}>
           外观
         </Typography>
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <FormControl fullWidth>
-              <InputLabel>{"主题"}</InputLabel>
+              <InputLabel id="theme-label">{"主题"}</InputLabel>
               <Select
+                labelId="theme-label"
                 defaultValue={theme}
                 label={"主题"}
                 onChange={handleThemeChange}
@@ -217,8 +218,9 @@ export default function Settings() {
           </Grid>
           <Grid item xs={12} md={6}>
             <FormControl fullWidth>
-              <InputLabel>{"强调色"}</InputLabel>
+              <InputLabel id="accent-label">{"强调色"}</InputLabel>
               <Select
+                labelId="accent-label"
                 defaultValue={accent}
                 label={"强调色"}
                 onChange={(e) => setAccent(e.target.value as Accent)}
@@ -232,7 +234,7 @@ export default function Settings() {
             </FormControl>
           </Grid>
         </Grid>
-        <Typography variant="h6" color="primary" sx={{ mt: 2, mb: 0.5 }}>
+        <Typography variant="h6" component="h2" sx={{ mt: 2, mb: 0.5 }}>
           {"通用下载设置"}
         </Typography>
 
@@ -248,7 +250,7 @@ export default function Settings() {
           label={"启用视频/音频格式选择"}
         />
         <Grid>
-          <Typography variant="h6" color="primary" sx={{ mt: 2, mb: 0.5 }}>
+          <Typography variant="h6" component="h2" sx={{ mt: 2, mb: 0.5 }}>
             {"覆盖"}
           </Typography>
           <Stack direction="column">
@@ -295,7 +297,7 @@ export default function Settings() {
           </Stack>
         </Grid>
         <Grid sx={{ mr: 1, mt: 2 }}>
-          <Typography variant="h6" color="primary" sx={{ mb: 2 }}>
+          <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
             Cookies
           </Typography>
           <Suspense>

@@ -1,15 +1,55 @@
-import { Box, CircularProgress } from '@mui/material'
+import { Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect } from 'react'
-import { loadingDownloadsState } from '../atoms/downloads'
+import {
+  activeDownloadsState,
+  downloadFilterState,
+  downloadSearchState,
+  filteredDownloadsState,
+  loadingDownloadsState
+} from '../atoms/downloads'
 import { listViewState } from '../atoms/settings'
 import { loadingAtom } from '../atoms/ui'
 import DownloadsGridView from './DownloadsGridView'
 import DownloadsTableView from './DownloadsTableView'
 
+const NoFilterMatch: React.FC = () => {
+  const setFilter = useSetAtom(downloadFilterState)
+  const setSearch = useSetAtom(downloadSearchState)
+
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 1.5,
+        py: 8,
+        color: 'text.secondary',
+      }}
+    >
+      <Typography variant="h6" fontWeight={500}>
+        没有匹配的下载
+      </Typography>
+      <Typography variant="body2">当前筛选条件过滤掉了全部下载</Typography>
+      <Button
+        size="small"
+        onClick={() => {
+          setFilter('all')
+          setSearch('')
+        }}
+      >
+        清除筛选
+      </Button>
+    </Box>
+  )
+}
+
 const Downloads: React.FC = () => {
   const tableView = useAtomValue(listViewState)
   const loadingDownloads = useAtomValue(loadingDownloadsState)
+  const total = useAtomValue(activeDownloadsState).length
+  const filtered = useAtomValue(filteredDownloadsState).length
   const setIsLoading = useSetAtom(loadingAtom)
 
   // Clear the action backdrop once the first snapshot (or the next one) lands.
@@ -28,6 +68,8 @@ const Downloads: React.FC = () => {
       </Box>
     )
   }
+
+  if (total > 0 && filtered === 0) return <NoFilterMatch />
 
   if (tableView) return <DownloadsTableView />
 

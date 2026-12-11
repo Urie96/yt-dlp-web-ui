@@ -1,7 +1,7 @@
 import { blue, red } from '@mui/material/colors'
 import { pipe } from 'fp-ts/lib/function'
 import { Accent, ThemeNarrowed } from './atoms/settings'
-import { ProcessStatus } from './types'
+import { ProcessStatus, RPCResult } from './types'
 
 export function validateIP(ipAddr: string): boolean {
   let ipRegex = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/gm
@@ -86,3 +86,33 @@ export const getAccentValue = (accent: Accent, mode: ThemeNarrowed) => {
       return mode === 'light' ? blue[700] : blue[300]
   }
 }
+export const isCompleted = (r: RPCResult) =>
+  r.progress.process_status === ProcessStatus.COMPLETED
+  || r.progress.percentage === '-1'
+
+export const isErrored = (r: RPCResult) =>
+  r.progress.process_status === ProcessStatus.ERRORED
+
+/** Completed or errored: the row is terminal and can only be cleared. */
+export const isTerminal = (r: RPCResult) => isCompleted(r) || isErrored(r)
+
+export type StatusKind = 'pending' | 'downloading' | 'completed' | 'error'
+
+export function statusKind(r: RPCResult): StatusKind {
+  if (isErrored(r)) return 'error'
+  if (isCompleted(r)) return 'completed'
+  if (r.progress.process_status === ProcessStatus.PENDING) return 'pending'
+  return 'downloading'
+}
+
+const statusLabels: Record<StatusKind, string> = {
+  pending: '等待',
+  downloading: '下载中',
+  completed: '已完成',
+  error: '错误',
+}
+
+export const statusLabel = (r: RPCResult) => statusLabels[statusKind(r)]
+
+export const downloadTitle = (r: RPCResult) =>
+  r.info.title || r.info.url || '未知标题'

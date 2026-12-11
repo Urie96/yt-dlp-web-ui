@@ -1,22 +1,20 @@
 import { Grid2 } from '@mui/material'
 import { useAtomValue } from 'jotai'
 import { useTransition } from 'react'
-import { activeDownloadsState } from '../atoms/downloads'
+import { filteredDownloadsState } from '../atoms/downloads'
 import { useToast } from '../hooks/toast'
+import { isTerminal } from '../utils'
 import { useRPC } from '../hooks/useRPC'
-import { ProcessStatus, RPCResult } from '../types'
+import { RPCResult } from '../types'
 import DownloadCard from './DownloadCard'
 import LoadingBackdrop from './LoadingBackdrop'
 
 const DownloadsGridView: React.FC = () => {
-  const downloads = useAtomValue(activeDownloadsState)
+  const downloads = useAtomValue(filteredDownloadsState)
   const { client } = useRPC()
   const { pushMessage } = useToast()
 
   const [isPending, startTransition] = useTransition()
-
-  const isTerminal = (r: RPCResult) => r.progress.process_status === ProcessStatus.COMPLETED
-    || r.progress.process_status === ProcessStatus.ERRORED
 
   const stop = async (r: RPCResult) => isTerminal(r)
     ? await client.clear(r.id)

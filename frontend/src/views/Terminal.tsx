@@ -12,7 +12,7 @@ const Terminal: React.FC = () => {
           flexDirection: 'column',
         }}
       >
-        <Typography pb={2} variant="h5" color="primary">
+        <Typography pb={2} variant="h5" component="h2">
           {"日志"}
         </Typography>
         <LogTerminal />

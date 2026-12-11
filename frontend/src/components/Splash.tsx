@@ -1,24 +1,7 @@
 import CloudDownloadIcon from '@mui/icons-material/CloudDownload'
-import { Container, SvgIcon, Typography, styled } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { activeDownloadsState } from '../atoms/downloads'
 import { useAtomValue } from 'jotai'
-
-const FlexContainer = styled(Container)({
-  display: 'flex',
-  minWidth: '100%',
-  minHeight: '80vh',
-  alignItems: 'center',
-  justifyContent: 'center',
-  flexDirection: 'column'
-})
-
-const Title = styled(Typography)({
-  display: 'flex',
-  width: '100%',
-  alignItems: 'center',
-  justifyContent: 'center',
-  paddingBottom: '0.5rem'
-})
 
 export default function Splash() {
   const activeDownloads = useAtomValue(activeDownloadsState)
@@ -28,15 +11,24 @@ export default function Splash() {
   }
 
   return (
-    <FlexContainer>
-      <Title fontWeight={'500'} fontSize={72} color={'gray'}>
-        <SvgIcon sx={{ fontSize: '200px' }}>
-          <CloudDownloadIcon />
-        </SvgIcon>
-      </Title>
-      <Title fontWeight={'500'} fontSize={36} color={'gray'}>
-        {"没有正在进行的下载"}
-      </Title>
-    </FlexContainer>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '60vh',
+        gap: 1.5,
+        color: 'text.secondary',
+      }}
+    >
+      <CloudDownloadIcon sx={{ fontSize: 72, opacity: 0.5 }} aria-hidden="true" />
+      <Typography variant="h6" component="h2" color="text.secondary" fontWeight={500}>
+        没有正在进行的下载
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        点右下角的 + 开始一次下载
+      </Typography>
+    </Box>
   )
 }

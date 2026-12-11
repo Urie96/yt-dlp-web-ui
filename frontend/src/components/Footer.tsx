@@ -14,18 +14,22 @@ const Footer: React.FC = () => {
   const isConnected = useAtomValue(connectedState)
   const totalDownloadSpeed = useAtomValue(totalDownloadSpeedState)
 
-  const mode = settings.theme
-
   return (
-    <AppBar position="fixed" color="default" sx={{
-      top: 'auto',
-      bottom: 0,
-      height: 48,
-      zIndex: 1200,
-      borderTop: mode === 'light'
-        ? '1px solid rgba(0, 0, 0, 0.12)'
-        : '1px solid rgba(255, 255, 255, 0.12)',
-    }}>
+    <AppBar
+      component="footer"
+      aria-label="连接与速度状态"
+      position="fixed"
+      sx={{
+        top: 'auto',
+        bottom: 0,
+        height: 48,
+        zIndex: 1200,
+        // The shared AppBar theme paints a bottom border; this bar sits at the
+        // bottom edge, so it needs a top border instead.
+        borderTop: '1px solid',
+        borderBottom: 0,
+      }}
+    >
       <Toolbar sx={{
         paddingBottom: 2,
         fontSize: 14,

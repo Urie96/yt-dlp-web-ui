@@ -3,6 +3,7 @@ import {
 } from '@mui/material'
 import { loadingAtom } from '../atoms/ui'
 import Downloads from '../components/Downloads'
+import DownloadsToolbar from '../components/DownloadsToolbar'
 import HomeActions from '../components/HomeActions'
 import LoadingBackdrop from '../components/LoadingBackdrop'
 import Splash from '../components/Splash'
@@ -15,6 +16,7 @@ export default function Home() {
     <Container maxWidth="xl" sx={{ mt: 2, mb: 8 }}>
       <LoadingBackdrop isLoading={isLoading} />
       <Splash />
+      <DownloadsToolbar />
       <Downloads />
       <HomeActions />
     </Container>

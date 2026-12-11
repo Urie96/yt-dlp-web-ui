@@ -26,7 +26,11 @@ const HomeSpeedDial: React.FC<Props> = ({ onDownloadOpen, onEditorOpen }) => {
 
   return (
     <SpeedDial
-      ariaLabel="主页操作"
+      // MUI derives the menu id from `ariaLabel`, and strips CJK to an empty
+      // string, which leaves an unreachable aria-controls target. Keep the
+      // derived id ASCII and supply the localised label on the Fab itself.
+      ariaLabel="home-actions"
+      FabProps={{ 'aria-label': '主页操作' }}
       sx={{ position: 'absolute', bottom: 64, right: 24 }}
       icon={<SpeedDialIcon />}
     >
