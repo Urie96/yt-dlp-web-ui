@@ -331,8 +331,9 @@ export default function Downloaded() {
       <Dialog
         open={openDialog}
         onClose={() => setOpenDialog(false)}
+        aria-labelledby="delete-dialog-title"
       >
-        <DialogTitle>
+        <DialogTitle id="delete-dialog-title">
           确定吗？
         </DialogTitle>
         <DialogContent>

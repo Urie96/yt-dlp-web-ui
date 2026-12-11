@@ -77,7 +77,7 @@ export class RPCClient {
         }]
       })
     }
-    this.sendHTTP({
+    return this.sendHTTP({
       method: 'Service.Exec',
       params: [{
         URL: req.url.split('?list').at(0)!,

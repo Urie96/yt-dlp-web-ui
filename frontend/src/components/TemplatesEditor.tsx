@@ -139,6 +139,7 @@ const TemplatesEditor: React.FC<Props> = ({ open, onClose }) => {
       open={open}
       onClose={onClose}
       TransitionComponent={Transition}
+      aria-labelledby="templates-dialog-title"
     >
       <Backdrop
         sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }}
@@ -154,7 +155,12 @@ const TemplatesEditor: React.FC<Props> = ({ open, onClose }) => {
           >
             <CloseIcon />
           </IconButton>
-          <Typography sx={{ ml: 2, flex: 1 }} variant="h6" component="div">
+          <Typography
+            id="templates-dialog-title"
+            sx={{ ml: 2, flex: 1 }}
+            variant="h6"
+            component="div"
+          >
             {"模板编辑器"}
           </Typography>
         </Toolbar>

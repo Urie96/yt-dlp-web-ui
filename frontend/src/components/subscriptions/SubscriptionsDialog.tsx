@@ -71,6 +71,7 @@ const SubscriptionsDialog: React.FC<Props> = ({ open, onClose }) => {
       open={open}
       onClose={onClose}
       TransitionComponent={Transition}
+      aria-labelledby="new-subscription-dialog-title"
     >
       <AppBar sx={{ position: 'relative' }}>
         <Toolbar>
@@ -82,7 +83,12 @@ const SubscriptionsDialog: React.FC<Props> = ({ open, onClose }) => {
           >
             <CloseIcon />
           </IconButton>
-          <Typography sx={{ ml: 2, flex: 1 }} variant="h6" component="div">
+          <Typography
+            id="new-subscription-dialog-title"
+            sx={{ ml: 2, flex: 1 }}
+            variant="h6"
+            component="div"
+          >
             {"订阅"}
           </Typography>
         </Toolbar>

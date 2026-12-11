@@ -173,8 +173,11 @@ const AppActions: React.FC = () => {
             setOpenDownload(false)
             startLoading()
           }}
-          onDownloadStart={(url) => {
-            pushMessage(`已提交 ${url}`, 'info')
+          onDownloadStart={(urls) => {
+            pushMessage(
+              urls.length > 1 ? `已提交 ${urls.length} 个下载` : `已提交 ${urls[0]}`,
+              'info'
+            )
             setOpenDownload(false)
             startLoading()
           }}
@@ -182,8 +185,12 @@ const AppActions: React.FC = () => {
         <TemplatesEditor open={openEditor} onClose={() => setOpenEditor(false)} />
       </Suspense>
 
-      <Dialog open={openKillAll} onClose={() => setOpenKillAll(false)}>
-        <DialogTitle>中止全部下载？</DialogTitle>
+      <Dialog
+        open={openKillAll}
+        onClose={() => setOpenKillAll(false)}
+        aria-labelledby="kill-all-dialog-title"
+      >
+        <DialogTitle id="kill-all-dialog-title">中止全部下载？</DialogTitle>
         <DialogContent>
           <DialogContentText>
             所有进行中和排队中的下载都会被中止，已完成的文件不受影响。

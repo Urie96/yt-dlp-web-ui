@@ -328,3 +328,16 @@ settings route, 0 violations.
   became an app-bar icon + menu with the current choice marked `selected`.
 - Anything rendering a dialog that reads async atoms must sit inside `<Suspense>`; without it
   React 19 surfaces "async/await is not yet supported in Client Components".
+
+### Multi-URL input
+
+`下载` accepts a list: one URL per line, blank lines / `#` comments / repeats dropped by
+`normalizeUrls()` in `DownloadDialog.tsx`. The field shows the resolved count before submit, the
+requests are issued sequentially (backend `queue_size`), and the batch reports once
+(`已提交 N 个下载`). `Ctrl/⌘ + Enter` submits. Format selection stays single-URL and says so.
+
+Every `Dialog` must carry `aria-labelledby` pointing at its title (`aria-dialog-name`); MUI does
+not wire it up for you, including for full-screen dialogs with a custom AppBar title.
+
+Known axe note: an open `Menu` renders through a portal on `document.body`, so the *best-practice*
+`region` rule fires while it is open. WCAG-tagged rules (`wcag2a/2aa/21aa`) stay at 0 violations.

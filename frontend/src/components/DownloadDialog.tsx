@@ -28,6 +28,7 @@ import {
   FC,
   Suspense,
   forwardRef,
+  useMemo,
   useRef,
   useState,
   useTransition
@@ -61,7 +62,29 @@ const Transition = forwardRef(function Transition(
 type Props = {
   open: boolean
   onClose: () => void
-  onDownloadStart: (url: string) => void
+  onDownloadStart: (urls: string[]) => void
+}
+
+/**
+ * Turns the pasted blob into an ordered, de-duplicated list.
+ *
+ * Every line is one URL: blank lines, `#` comments and repeats are dropped so
+ * the backend never receives an empty `{URL: ""}` request.
+ */
+export const normalizeUrls = (raw: string | string[]): string[] => {
+  const lines = Array.isArray(raw) ? raw : raw.split('\n')
+  const seen = new Set<string>()
+  const urls: string[] = []
+
+  for (const line of lines) {
+    const candidate = line.trim()
+    if (candidate === '' || candidate.startsWith('#')) continue
+    if (seen.has(candidate)) continue
+    seen.add(candidate)
+    urls.push(candidate)
+  }
+
+  return urls
 }
 
 const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
@@ -88,46 +111,59 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
 
   const [url, setUrl] = useState('')
 
+  // The URL whose formats are being picked. Kept separately because the text
+  // field is cleared once the format view opens.
+  const [formatTarget, setFormatTarget] = useState('')
+
   const [isPlaylist, setIsPlaylist] = useState(false)
   const { client } = useRPC()
   const { pushMessage } = useToast()
 
-  const urlInputRef = useRef<HTMLInputElement>(null)
   const customFilenameInputRef = useRef<HTMLInputElement>(null)
 
   const [isPending, startTransition] = useTransition()
 
+  const codes = useMemo(() => {
+    const picked = new Array<string>()
+    if (pickedVideoFormat !== '') picked.push(pickedVideoFormat)
+    if (pickedAudioFormat !== '') picked.push(pickedAudioFormat)
+    if (pickedBestFormat !== '') picked.push(pickedBestFormat)
+    return picked
+  }, [pickedVideoFormat, pickedAudioFormat, pickedBestFormat])
+
   /**
-    * Retrive url from input, cli-arguments from checkboxes and emits via WebSocket
+    * Submits every URL of the list, then reports the whole batch once.
+    *
+    * The requests are issued one after another so the backend queue
+    * (`queue_size`) is not flooded and the dialog stays open until the last
+    * one has been accepted.
   */
-  const sendUrl = async (immediate?: string) => {
-    for (const line of url.split('\n')) {
-      const codes = new Array<string>()
-      if (pickedVideoFormat !== '') codes.push(pickedVideoFormat)
-      if (pickedAudioFormat !== '') codes.push(pickedAudioFormat)
-      if (pickedBestFormat !== '') codes.push(pickedBestFormat)
+  const sendUrls = (targets: string[]) => {
+    if (targets.length === 0) return
 
-      const downloadTemplate = `${customArgs} ${cookies}`
-        .replace(/  +/g, ' ')
-        .trim()
+    const downloadTemplate = `${customArgs} ${cookies}`
+      .replace(/  +/g, ' ')
+      .trim()
 
-      await new Promise(r => setTimeout(r, 10))
-      client.download({
-        url: immediate || line,
-        args: `${toFormatArgs(codes)} ${downloadTemplate}`,
-        pathOverride: downloadPath ?? '',
-        renameTo: settings.fileRenaming ? filenameTemplate + (settings.autoFileExtension ? fileExtension : '') : '',
-        playlist: isPlaylist,
-      })
+    startTransition(async () => {
+      for (const target of targets) {
+        await client.download({
+          url: target,
+          args: `${toFormatArgs(codes)} ${downloadTemplate}`,
+          pathOverride: downloadPath ?? '',
+          renameTo: settings.fileRenaming
+            ? filenameTemplate + (settings.autoFileExtension ? fileExtension : '')
+            : '',
+          playlist: isPlaylist,
+        })
+      }
 
-      setTimeout(() => {
-        resetInput()
-        setDownloadFormats(undefined)
-        onDownloadStart(immediate || line)
-      }, 100)
-    }
-
-    setUrl('')
+      setUrl('')
+      setFormatTarget('')
+      setDownloadFormats(undefined)
+      resetInput()
+      onDownloadStart(targets)
+    })
   }
 
   /**
@@ -138,6 +174,12 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
     setPickedVideoFormat('')
     setPickedBestFormat('')
 
+    const targets = normalizeUrls(url)
+
+    if (targets.length > 1) {
+      pushMessage('格式选择一次只能处理一个 URL', 'warning')
+      return
+    }
 
     if (isPlaylist) {
       pushMessage('播放列表不支持格式选择', 'warning')
@@ -146,9 +188,10 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
       return
     }
 
+    setFormatTarget(targets[0] ?? '')
     setIsFormatsLoading(true)
 
-    client.formats(url)
+    client.formats(targets[0] ?? '')
       ?.then(formats => {
         if (formats.result._type === 'playlist') {
           pushMessage('播放列表不支持格式选择，将按播放列表下载。', 'info')
@@ -160,6 +203,23 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
         resetInput()
       })
       .then(() => setIsFormatsLoading(false))
+  }
+
+  const urlTargets = useMemo(() => normalizeUrls(url), [url])
+
+  const submitCurrent = () => {
+    if (settings.formatSelection) {
+      startTransition(() => sendUrlFormatSelection())
+      return
+    }
+
+    // Once formats are picked the text field is empty, so fall back to the URL
+    // that produced the format list.
+    const targets = urlTargets.length > 0
+      ? urlTargets
+      : normalizeUrls(formatTarget)
+
+    sendUrls(targets)
   }
 
   const handleUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -181,14 +241,13 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
     }
 
     const file = await files[0].text()
+    const imported = normalizeUrls(file)
 
-    file
-      .split('\n')
-      .forEach(u => sendUrl(u))
+    // Show what was imported instead of firing requests the user cannot see.
+    setUrl(imported.join('\n'))
   }
 
   const resetInput = () => {
-    urlInputRef.current!.value = ''
     if (customFilenameInputRef.current) {
       customFilenameInputRef.current!.value = ''
     }
@@ -200,6 +259,7 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
       open={open}
       onClose={onClose}
       TransitionComponent={Transition}
+      aria-labelledby="download-dialog-title"
     >
       <LoadingBackdrop isLoading={isPending || isFormatsLoading} />
       <AppBar sx={{ position: 'relative' }}>
@@ -212,7 +272,12 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
           >
             <CloseIcon />
           </IconButton>
-          <Typography sx={{ ml: 2, flex: 1 }} variant="h6" component="div">
+          <Typography
+            id="download-dialog-title"
+            sx={{ ml: 2, flex: 1 }}
+            variant="h6"
+            component="div"
+          >
             下载
           </Typography>
         </Toolbar>
@@ -236,10 +301,24 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
                   <TextField
                     multiline
                     fullWidth
-                    ref={urlInputRef}
+                    minRows={2}
+                    value={url}
                     label={"视频 URL"}
                     variant="outlined"
                     onChange={handleUrlChange}
+                    onKeyDown={(e) => {
+                      // Ctrl/Cmd+Enter submits, same as the button.
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault()
+                        if (urlTargets.length > 0) submitCurrent()
+                      }
+                    }}
+                    helperText={
+                      urlTargets.length > 1
+                        ? `已识别 ${urlTargets.length} 条 URL，将依次提交（支持每行一个，重复和空行已忽略）`
+                        : '每行一个 URL，可一次粘贴多条；Ctrl/⌘ + Enter 直接开始'
+                    }
+                    FormHelperTextProps={{ sx: { mx: 0 } }}
                     disabled={
                       !isConnected
                       || (settings.formatSelection && downloadFormats != null)
@@ -357,11 +436,8 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
                   <Grid item>
                     <Button
                       variant="contained"
-                      disabled={url === ''}
-                      onClick={() => settings.formatSelection
-                        ? startTransition(() => sendUrlFormatSelection())
-                        : startTransition(async () => await sendUrl())
-                      }
+                      disabled={urlTargets.length === 0}
+                      onClick={submitCurrent}
                     >
                       {
                         settings.formatSelection
@@ -395,7 +471,7 @@ const DownloadDialog: FC<Props> = ({ open, onClose, onDownloadStart }) => {
               setPickedVideoFormat('')
               setPickedBestFormat('')
             }}
-            onSubmit={sendUrl}
+            onSubmit={() => submitCurrent()}
             pickedBestFormat={pickedBestFormat}
             pickedVideoFormat={pickedVideoFormat}
             pickedAudioFormat={pickedAudioFormat}

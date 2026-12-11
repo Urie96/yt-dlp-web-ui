@@ -70,6 +70,7 @@ const SubscriptionsEditDialog: React.FC<Props> = ({ subscription, onClose }) => 
       fullScreen
       open={!!subscription}
       TransitionComponent={Transition}
+      aria-labelledby="edit-subscription-dialog-title"
     >
       <AppBar sx={{ position: 'relative' }}>
         <Toolbar>
@@ -81,7 +82,12 @@ const SubscriptionsEditDialog: React.FC<Props> = ({ subscription, onClose }) => 
           >
             <CloseIcon />
           </IconButton>
-          <Typography sx={{ ml: 2, flex: 1 }} variant="h6" component="div">
+          <Typography
+            id="edit-subscription-dialog-title"
+            sx={{ ml: 2, flex: 1 }}
+            variant="h6"
+            component="div"
+          >
             {"订阅"}
           </Typography>
         </Toolbar>
