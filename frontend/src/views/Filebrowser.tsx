@@ -1,5 +1,6 @@
 import {
   Backdrop,
+  Box,
   Button,
   Checkbox,
   CircularProgress,
@@ -24,6 +25,7 @@ import {
 } from '@mui/material'
 
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import FolderIcon from '@mui/icons-material/Folder'
 import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile'
 import VideoFileIcon from '@mui/icons-material/VideoFile'
@@ -32,7 +34,6 @@ import DownloadIcon from '@mui/icons-material/Download'
 import { matchW } from 'fp-ts/lib/TaskEither'
 import { pipe } from 'fp-ts/lib/function'
 import { useEffect, useMemo, useState, useTransition } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { BehaviorSubject, Subject, combineLatestWith, map, share } from 'rxjs'
 import { serverURL } from '../atoms/settings'
 import { useObservable } from '../hooks/observable'
@@ -48,8 +49,11 @@ export default function Downloaded() {
   const [currentFile, setCurrentFile] = useState<DirectoryEntry>()
 
   const serverAddr = useAtomValue(serverURL)
-  const navigate = useNavigate()
   const { pushMessage } = useToast()
+
+  // There is no login route (and no auth) in this app, so a failed request has
+  // to surface in place instead of navigating somewhere that 404s.
+  const [loadError, setLoadError] = useState('')
 
   const [openDialog, setOpenDialog] = useState(false)
 
@@ -70,10 +74,13 @@ export default function Downloaded() {
     ),
     matchW(
       (e) => {
-        pushMessage(e, 'error')
-        navigate('/login')
+        setLoadError(e)
+        files$.next([])
       },
-      (d) => files$.next(d ?? []),
+      (d) => {
+        setLoadError('')
+        files$.next(d ?? [])
+      },
     )
   )()
 
@@ -102,7 +109,9 @@ export default function Downloaded() {
     pipe(
       task,
       matchW(
-        (l) => pushMessage(l, 'error'),
+        (l) => {
+          pushMessage(l, 'error')
+        },
         (r) => files$.next(sub
           ? [{
             isDirectory: true,
@@ -155,6 +164,8 @@ export default function Downloaded() {
     ).then(fetcher)
   }
 
+  const retry = () => startTransition(() => fetcher())
+
   useEffect(() => {
     fetcher()
   }, [serverAddr])
@@ -200,7 +211,7 @@ export default function Downloaded() {
       />
       <Backdrop
         sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }}
-        open={!(files$.observed) || isPending}
+        open={!loadError && (!(files$.observed) || isPending)}
       >
         <CircularProgress color="primary" />
       </Backdrop>
@@ -212,8 +223,42 @@ export default function Downloaded() {
         }}
         onClick={() => setShowMenu(false)}
       >
-        <List sx={{ width: '100%', bgcolor: 'background.paper' }}>
-          {selectable.length === 0 && "未找到文件"}
+        {loadError
+          ? (
+            <Box
+              role="alert"
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 1.5,
+                py: 6,
+                textAlign: 'center',
+              }}
+            >
+              <ErrorOutlineIcon color="error" fontSize="large" />
+              <Typography variant="h6" component="h2">
+                无法读取下载目录
+              </Typography>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ maxWidth: 520, wordBreak: 'break-word' }}
+              >
+                {loadError}
+              </Typography>
+              <Button variant="outlined" size="small" onClick={retry}>
+                重试
+              </Button>
+            </Box>
+          )
+          : (
+            <List sx={{ width: '100%', bgcolor: 'background.paper' }}>
+              {selectable.length === 0 && (
+                <Typography role="status" color="text.secondary" sx={{ px: 2, py: 4 }}>
+                  未找到文件
+                </Typography>
+              )}
           {selectable.map((file, idx) => (
             <ListItem
               onContextMenu={(e) => {
@@ -237,6 +282,7 @@ export default function Downloaded() {
                       edge="end"
                       checked={file.selected}
                       onChange={() => addSelected(file.name)}
+                      inputProps={{ 'aria-label': `选择「${file.name}」` }}
                     />
                   </>}
                 </div>
@@ -262,8 +308,9 @@ export default function Downloaded() {
                 />
               </ListItemButton>
             </ListItem>
-          ))}
-        </List>
+              ))}
+            </List>
+          )}
       </Paper>
       <SpeedDial
         ariaLabel='archive actions'
