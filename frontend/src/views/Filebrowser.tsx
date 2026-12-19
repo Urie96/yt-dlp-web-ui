@@ -43,6 +43,37 @@ import { DirectoryEntry } from '../types'
 import { base64URLEncode, formatSize } from '../utils'
 import { useAtomValue } from 'jotai'
 
+
+const FileTypeIcon: React.FC<{ file: DirectoryEntry; serverAddr: string }> = ({ file, serverAddr }) => {
+  const [thumbnailFailed, setThumbnailFailed] = useState(false)
+
+  useEffect(() => {
+    setThumbnailFailed(false)
+  }, [file.path, file.modTime])
+
+  if (file.isDirectory) return <FolderIcon />
+  if (!file.isVideo) return <InsertDriveFileIcon />
+  if (thumbnailFailed) return <VideoFileIcon />
+
+  return (
+    <Box
+      component="img"
+      src={`${serverAddr}/filebrowser/t/${base64URLEncode(file.path)}`}
+      alt=""
+      loading="lazy"
+      onError={() => setThumbnailFailed(true)}
+      sx={{
+        width: 64,
+        height: 36,
+        borderRadius: 1,
+        objectFit: 'cover',
+        bgcolor: 'action.hover',
+        display: 'block',
+      }}
+    />
+  )
+}
+
 export default function Downloaded() {
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0 })
   const [showMenu, setShowMenu] = useState(false)
@@ -294,13 +325,8 @@ export default function Downloaded() {
                   ? onFolderClick(file.path)
                   : onFileClick(file.path)
               }>
-                <ListItemIcon>
-                  {file.isDirectory
-                    ? <FolderIcon />
-                    : file.isVideo
-                      ? <VideoFileIcon />
-                      : <InsertDriveFileIcon />
-                  }
+                <ListItemIcon sx={{ minWidth: file.isVideo ? 76 : 36 }}>
+                  <FileTypeIcon file={file} serverAddr={serverAddr} />
                 </ListItemIcon>
                 <ListItemText
                   primary={file.name}

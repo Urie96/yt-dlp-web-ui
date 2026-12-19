@@ -2,10 +2,13 @@ package filebrowser
 
 import (
 	"archive/zip"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,13 +17,17 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/urie96/yt-dlp-web-ui/config"
 	"github.com/urie96/yt-dlp-web-ui/internal"
 	"github.com/urie96/yt-dlp-web-ui/internal/kv"
+	"github.com/urie96/yt-dlp-web-ui/internal/thumbnails"
 )
+
+var fileThumbnailMu sync.Mutex
 
 /*
 	File based operation handlers (should be moved to rest/handlers.go) or in
@@ -250,4 +257,66 @@ func BulkDownload(mdb *kv.Store) http.HandlerFunc {
 			return
 		}
 	}
+}
+
+// ThumbnailFile serves a cached frame extracted from a downloaded video. The
+// cache key includes path, mtime and size so a replaced file gets a new cover.
+func ThumbnailFile(w http.ResponseWriter, r *http.Request) {
+	raw := chi.URLParam(r, "id")
+	if raw == "" {
+		http.Error(w, "inexistent path", http.StatusBadRequest)
+		return
+	}
+
+	raw, err := url.QueryUnescape(raw)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	decoded, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	filename := string(decoded)
+	root := config.Instance().Paths.DownloadPath
+
+	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(filename))
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	fi, err := os.Stat(filename)
+	if err != nil || fi.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%d", filename, fi.ModTime().UnixNano(), fi.Size()))))
+	path := filepath.Join(config.Instance().Paths.LocalDatabasePath, "thumbnails", "files", key+".jpg")
+
+	if thumbnails.Serve(w, r, path) {
+		return
+	}
+
+	fileThumbnailMu.Lock()
+	defer fileThumbnailMu.Unlock()
+
+	if thumbnails.Serve(w, r, path) {
+		return
+	}
+
+	if err := thumbnails.ExtractVideoFrame(r.Context(), filename, path); err != nil {
+		slog.Debug("file thumbnail unavailable",
+			slog.String("path", filename),
+			slog.String("err", err.Error()),
+		)
+		http.NotFound(w, r)
+		return
+	}
+
+	thumbnails.Serve(w, r, path)
 }

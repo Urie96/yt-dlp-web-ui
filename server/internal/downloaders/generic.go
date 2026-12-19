@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/urie96/yt-dlp-web-ui/common"
@@ -22,13 +23,36 @@ const downloadTemplate = `download:
 {
 	"eta":%(progress.eta)s,
 	"percentage":"%(progress._percent_str)s",
-	"speed":%(progress.speed)s
+	"speed":%(progress.speed)s,
+	"total_bytes":%(progress.total_bytes|0)j,
+	"total_bytes_estimate":%(progress.total_bytes_estimate|0)j,
+	"downloaded_bytes":%(progress.downloaded_bytes|0)j,
+	"title":%(info.title|"")j,
+	"thumbnail":%(info.thumbnail|"")j,
+	"filesize_approx":%(info.filesize_approx|0)j,
+	"filesize":%(info.filesize|0)j,
+	"resolution":%(info.resolution|"")j,
+	"vcodec":%(info.vcodec|"")j,
+	"acodec":%(info.acodec|"")j,
+	"ext":%(info.ext|"")j,
+	"original_url":%(info.original_url|"")j
 }`
 
-// filename not returning the correct extension after postprocess
+// filename not returning the correct extension after postprocess. The
+// metadata fields are included here too: postprocess sees the final info dict
+// even when no download progress tick happened (e.g. a cached file).
 const postprocessTemplate = `postprocess:
 {
-	"filepath":"%(info.filepath)s"
+	"filepath":"%(info.filepath)s",
+	"title":%(info.title|"")j,
+	"thumbnail":%(info.thumbnail|"")j,
+	"filesize_approx":%(info.filesize_approx|0)j,
+	"filesize":%(info.filesize|0)j,
+	"resolution":%(info.resolution|"")j,
+	"vcodec":%(info.vcodec|"")j,
+	"acodec":%(info.acodec|"")j,
+	"ext":%(info.ext|"")j,
+	"original_url":%(info.original_url|"")j
 }
 `
 
@@ -62,6 +86,13 @@ func NewGenericDownload(url string, params []string) Downloader {
 	g.URL = url
 	g.Params = params
 	g.Completed = false
+	// Seed the metadata so the original page URL is always available even if
+	// the extractor fails before reporting any metadata.
+	g.Metadata = common.DownloadMetadata{
+		URL:         url,
+		OriginalURL: url,
+		CreatedAt:   time.Now(),
+	}
 
 	return g
 }
@@ -163,9 +194,16 @@ func (g *GenericDownloader) Start() error {
 
 	g.proc = cmd.Process
 
-	logs := make(chan []byte, 2)
-	go produceLogs(stdout, logs)
-	go consumeLogs(ctx, logs, g.logConsumer, g)
+	logs := make(chan []byte, 16)
+	logsDone := make(chan struct{})
+	go func() {
+		produceLogs(stdout, logs)
+		close(logs)
+	}()
+	go func() {
+		consumeLogs(ctx, logs, g.logConsumer, g)
+		close(logsDone)
+	}()
 
 	// yt-dlp reports fatal errors on stderr: drain it concurrently and keep
 	// the last ERROR line so the failure can be surfaced to the client.
@@ -178,13 +216,16 @@ func (g *GenericDownloader) Start() error {
 
 	g.SetProgress(internal.DownloadProgress{Status: internal.StatusDownloading})
 
+	// Drain both pipes before Wait: StdoutPipe/StderrPipe must be fully read
+	// before Wait is called, otherwise the final postprocess line can be lost.
+	<-logsDone
+	errLine := <-stderrDone
 	waitErr := cmd.Wait()
 
 	stdout.Close()
 	g.Complete()
 	cancel()
 
-	errLine := <-stderrDone
 	if waitErr != nil || errLine != "" {
 		g.fail(errLine, waitErr)
 
@@ -195,14 +236,40 @@ func (g *GenericDownloader) Start() error {
 		return errors.New(errLine)
 	}
 
+	g.finalizeSuccess()
+
+	return nil
+}
+
+// finalizeSuccess records the real file size from disk (yt-dlp often reports
+// no filesize_approx for HLS streams), falls back to the filename as the title
+// and clears the stale transfer speed so the footer stops counting it.
+func (g *GenericDownloader) finalizeSuccess() {
+	saved := g.outputSnapshot().SavedFilePath
+	patch := common.DownloadMetadata{}
+
+	if saved != "" {
+		if fi, err := os.Stat(saved); err == nil && fi.Size() > 0 {
+			patch.Size = fi.Size()
+		}
+		if g.snapshotMetadata().Title == "" {
+			base := filepath.Base(saved)
+			patch.Title = strings.TrimSuffix(base, filepath.Ext(base))
+		}
+	}
+
+	if patch.Size > 0 || patch.Title != "" {
+		g.MergeMetadata(patch)
+	}
+
 	g.progressMu.Lock()
 	g.progress.Status = internal.StatusCompleted
 	g.progress.Error = ""
+	g.progress.Speed = 0
+	g.progress.ETA = 0
 	g.progressMu.Unlock()
 
 	g.notifyChange()
-
-	return nil
 }
 
 // fail marks the download as errored, keeping the yt-dlp error message in the
@@ -236,6 +303,8 @@ func (g *GenericDownloader) Stop() error {
 	defer func() {
 		g.progressMu.Lock()
 		g.progress.Status = internal.StatusCompleted
+		g.progress.Speed = 0
+		g.progress.ETA = 0
 		g.progressMu.Unlock()
 		g.Complete()
 		g.notifyChange()
@@ -345,8 +414,30 @@ func (g *GenericDownloader) RestoreFromSnapshot(snap *internal.ProcessSnapshot) 
 	s := *snap
 
 	g.Id = s.Id
-	g.URL = s.Info.URL
 	g.Metadata = s.Info
+
+	if g.Metadata.URL == "" {
+		g.Metadata.URL = g.Metadata.OriginalURL
+	}
+	if g.Metadata.OriginalURL == "" {
+		g.Metadata.OriginalURL = g.Metadata.URL
+	}
+	g.URL = g.Metadata.URL
+
+	// Repair snapshots written before metadata extraction was made reliable:
+	// recover the title from the saved filename and read the real file size
+	// for completed downloads instead of showing "未知标题" and "0 B".
+	if s.Completed || s.Progress.Status == internal.StatusCompleted {
+		if s.Output.SavedFilePath != "" {
+			if g.Metadata.Title == "" {
+				base := filepath.Base(s.Output.SavedFilePath)
+				g.Metadata.Title = strings.TrimSuffix(base, filepath.Ext(base))
+			}
+			if fi, err := os.Stat(s.Output.SavedFilePath); err == nil && fi.Size() > 0 {
+				g.Metadata.Size = fi.Size()
+			}
+		}
+	}
 
 	params := s.Params
 	if legacyExecArgs(params) {

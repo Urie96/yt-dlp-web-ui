@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"os/exec"
-	"sync"
 
 	"github.com/urie96/yt-dlp-web-ui/config"
 )
@@ -26,32 +25,14 @@ func ParseURL(url string) (*Metadata, error) {
 	)
 
 	info := &Metadata{URL: url}
-	best := &Format{}
 
-	var (
-		wg            sync.WaitGroup
-		decodingError error
-	)
-
-	wg.Add(2)
-
-	go func() {
-		decodingError = json.Unmarshal(stdout, &info)
-		wg.Done()
-	}()
-
-	go func() {
-		decodingError = json.Unmarshal(stdout, &best)
-		wg.Done()
-	}()
-
-	wg.Wait()
-
-	if decodingError != nil {
+	if err := json.Unmarshal(stdout, info); err != nil {
 		return nil, err
 	}
 
-	info.Best = *best
+	// yt-dlp's "url" field is the CDN media URL, preserve the page URL that
+	// was passed in instead.
+	info.URL = url
 
 	return info, nil
 }

@@ -8,13 +8,11 @@ import (
 	"github.com/urie96/yt-dlp-web-ui/config"
 	"github.com/urie96/yt-dlp-web-ui/internal"
 	"github.com/urie96/yt-dlp-web-ui/internal/downloaders"
-	"github.com/urie96/yt-dlp-web-ui/internal/metadata"
 )
 
 type MessageQueue struct {
 	concurrency   int
 	downloadQueue chan downloaders.Downloader
-	metadataQueue chan downloaders.Downloader
 	ctx           context.Context
 	cancel        context.CancelFunc
 }
@@ -30,7 +28,6 @@ func NewMessageQueue() (*MessageQueue, error) {
 	return &MessageQueue{
 		concurrency:   qs,
 		downloadQueue: make(chan downloaders.Downloader, qs*2),
-		metadataQueue: make(chan downloaders.Downloader, qs*4),
 		ctx:           ctx,
 		cancel:        cancel,
 	}, nil
@@ -48,15 +45,12 @@ func (m *MessageQueue) Publish(d downloaders.Downloader) {
 	}
 }
 
-// Workers: download + metadata
+// Workers: download
 func (m *MessageQueue) SetupConsumers() {
 	// N parallel workers for downloadQueue
 	for i := 1; i < m.concurrency+1; i++ {
 		go m.downloadWorker(i)
 	}
-
-	// 1 serial worker for metadata
-	go m.metadataWorker()
 }
 
 // Worker dei download
@@ -80,9 +74,10 @@ func (m *MessageQueue) downloadWorker(workerId int) {
 				slog.String("id", p.GetId()),
 			)
 
-			m.metadataQueue <- p
-			slog.Info("queued for metadata", slog.String("id", p.GetId()))
-
+			// Metadata is emitted by yt-dlp itself through the progress and
+			// postprocess templates, so no second concurrent -J probe is
+			// needed (it caused extra load and intermittent SSL failures that
+			// left tasks without title/thumbnail).
 			if err := p.Start(); err != nil {
 				slog.Error("download failed to start",
 					slog.String("id", p.GetId()),
@@ -103,37 +98,7 @@ func (m *MessageQueue) downloadWorker(workerId int) {
 	}
 }
 
-func (m *MessageQueue) metadataWorker() {
-	slog.Info("metadata worker spawned", slog.Int("worker", 1))
-
-	for {
-		select {
-		case <-m.ctx.Done():
-			return
-		case p := <-m.metadataQueue:
-			if p == nil {
-				continue
-			}
-
-			slog.Info("metadata worker started",
-				slog.String("id", p.GetId()),
-			)
-
-			if p.IsCompleted() {
-				slog.Warn("metadata skipped, illegal state",
-					slog.String("id", p.GetId()),
-				)
-				continue
-			}
-
-			slog.Info("metadata worker started", slog.String("id", p.GetId()))
-			p.SetMetadata(metadata.DefaultFetcher)
-		}
-	}
-}
-
 func (m *MessageQueue) Stop() {
 	m.cancel()
 	close(m.downloadQueue)
-	close(m.metadataQueue)
 }

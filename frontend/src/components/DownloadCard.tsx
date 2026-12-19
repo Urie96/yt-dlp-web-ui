@@ -15,7 +15,7 @@ import {
   Typography
 } from '@mui/material'
 import { useAtomValue } from 'jotai'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { serverURL } from '../atoms/settings'
 import { ProcessStatus, RPCResult } from '../types'
 import {
@@ -47,6 +47,17 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
   const isCompleted = () => isCompletedDownload(download)
   const isErrored = isErroredDownload(download)
 
+  const [thumbnailFailed, setThumbnailFailed] = useState(false)
+
+  useEffect(() => {
+    setThumbnailFailed(false)
+  }, [
+    download.id,
+    download.info.thumbnail,
+    download.output.savedFilePath,
+    download.progress.process_status,
+  ])
+
   const percentageToNumber = useCallback(
     () => isCompleted()
       ? 100
@@ -56,6 +67,13 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
 
   const title = downloadTitle(download)
   const errorMessage = download.progress.error ?? '未知错误'
+
+  // The remote CDN URL is signed and expires; the backend caches it and can
+  // fall back to a frame extracted from the completed video file.
+  const hasThumbnail = !thumbnailFailed &&
+    (download.info.thumbnail !== '' ||
+      (isCompleted() && Boolean(download.output.savedFilePath)))
+  const thumbnailSrc = `${serverAddr}/api/v1/thumbnails/${encodeURIComponent(download.id)}`
 
   const viewFile = (path: string) => {
     const encoded = base64URLEncode(path)
@@ -76,11 +94,12 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
         }}
         aria-label={`复制「${title}」的源链接`}
       >
-        {download.info.thumbnail !== '' ?
+        {hasThumbnail ?
           <CardMedia
             component="img"
-            image={download.info.thumbnail}
+            image={thumbnailSrc}
             alt=""
+            onError={() => setThumbnailFailed(true)}
             sx={{
               aspectRatio: '16 / 9',
               width: '100%',

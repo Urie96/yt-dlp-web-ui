@@ -52,6 +52,67 @@ func (d *DownloaderBase) snapshotMetadata() common.DownloadMetadata {
 	return d.Metadata
 }
 
+// MergeMetadata fills in the fields reported by yt-dlp without erasing values
+// that are already known (for example the user supplied page URL or a title
+// obtained from an earlier run). It reports whether anything changed.
+func (d *DownloaderBase) MergeMetadata(meta common.DownloadMetadata) bool {
+	d.mutex.Lock()
+	changed := false
+
+	if meta.URL != "" && d.Metadata.URL == "" {
+		d.Metadata.URL = meta.URL
+		changed = true
+	}
+	if meta.OriginalURL != "" && d.Metadata.OriginalURL != meta.OriginalURL {
+		d.Metadata.OriginalURL = meta.OriginalURL
+		changed = true
+	}
+	if meta.Title != "" && d.Metadata.Title != meta.Title {
+		d.Metadata.Title = meta.Title
+		changed = true
+	}
+	if meta.Thumbnail != "" && d.Metadata.Thumbnail != meta.Thumbnail {
+		d.Metadata.Thumbnail = meta.Thumbnail
+		changed = true
+	}
+	if meta.Resolution != "" && d.Metadata.Resolution != meta.Resolution {
+		d.Metadata.Resolution = meta.Resolution
+		changed = true
+	}
+	if meta.Size > 0 && d.Metadata.Size != meta.Size {
+		d.Metadata.Size = meta.Size
+		changed = true
+	}
+	if meta.VCodec != "" && d.Metadata.VCodec != meta.VCodec {
+		d.Metadata.VCodec = meta.VCodec
+		changed = true
+	}
+	if meta.ACodec != "" && d.Metadata.ACodec != meta.ACodec {
+		d.Metadata.ACodec = meta.ACodec
+		changed = true
+	}
+	if meta.Extension != "" && d.Metadata.Extension != meta.Extension {
+		d.Metadata.Extension = meta.Extension
+		changed = true
+	}
+	if meta.FileName != "" && d.Metadata.FileName != meta.FileName {
+		d.Metadata.FileName = meta.FileName
+		changed = true
+	}
+	if !meta.CreatedAt.IsZero() && d.Metadata.CreatedAt.IsZero() {
+		d.Metadata.CreatedAt = meta.CreatedAt
+		changed = true
+	}
+
+	d.mutex.Unlock()
+
+	if changed {
+		d.notifyChange()
+	}
+
+	return changed
+}
+
 func (d *DownloaderBase) FetchMetadata(fetcher func(url string) (*common.DownloadMetadata, error)) {
 	// the fetcher spawns a yt-dlp process: never hold the lock while waiting
 	meta, err := fetcher(d.URL)
@@ -60,11 +121,7 @@ func (d *DownloaderBase) FetchMetadata(fetcher func(url string) (*common.Downloa
 		return
 	}
 
-	d.mutex.Lock()
-	d.Metadata = *meta
-	d.mutex.Unlock()
-
-	d.notifyChange()
+	d.MergeMetadata(*meta)
 }
 
 func (d *DownloaderBase) SetPending(p bool) {

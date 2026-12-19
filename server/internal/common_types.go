@@ -4,12 +4,29 @@ import (
 	"github.com/urie96/yt-dlp-web-ui/common"
 )
 
-// Used to unmarshall yt-dlp progress
+// Used to unmarshall yt-dlp progress/postprocess output. The metadata fields
+// are emitted alongside the progress data so that the running download itself
+// becomes the source of truth for title/thumbnail/size.
 type ProgressTemplate struct {
 	Percentage string  `json:"percentage"`
 	Speed      float64 `json:"speed"`
-	Size       string  `json:"size"`
 	Eta        float64 `json:"eta"`
+
+	TotalBytes         float64 `json:"total_bytes"`
+	TotalBytesEstimate float64 `json:"total_bytes_estimate"`
+	DownloadedBytes    float64 `json:"downloaded_bytes"`
+
+	FilePath string `json:"filepath"`
+
+	Title          string  `json:"title"`
+	Thumbnail      string  `json:"thumbnail"`
+	FilesizeApprox float64 `json:"filesize_approx"`
+	Filesize       float64 `json:"filesize"`
+	Resolution     string  `json:"resolution"`
+	VCodec         string  `json:"vcodec"`
+	ACodec         string  `json:"acodec"`
+	Extension      string  `json:"ext"`
+	OriginalURL    string  `json:"original_url"`
 }
 
 type PostprocessTemplate struct {

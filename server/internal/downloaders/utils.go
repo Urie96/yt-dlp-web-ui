@@ -178,9 +178,14 @@ func buildFilename(o *internal.DownloadOutput) {
 
 func produceLogs(r io.Reader, logs chan<- []byte) error {
 	scanner := bufio.NewScanner(r)
+	// yt-dlp JSON lines (especially postprocess metadata) can exceed the
+	// default 64 KiB scanner buffer.
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
 	for scanner.Scan() {
-		logs <- scanner.Bytes()
+		line := make([]byte, len(scanner.Bytes()))
+		copy(line, scanner.Bytes())
+		logs <- line
 	}
 
 	return scanner.Err()
@@ -195,7 +200,10 @@ func consumeLogs(ctx context.Context, logs <-chan []byte, c LogConsumer, d Downl
 				slog.String("id", c.GetName()),
 			)
 			return
-		case entry := <-logs:
+		case entry, ok := <-logs:
+			if !ok {
+				return
+			}
 			c.ParseLogEntry(entry, d)
 		}
 	}

@@ -13,6 +13,7 @@ type Downloader interface {
 	SetOutput(output internal.DownloadOutput)
 	SetProgress(progress internal.DownloadProgress)
 	SetMetadata(fetcher func(url string) (*common.DownloadMetadata, error))
+	MergeMetadata(meta common.DownloadMetadata) bool
 	SetPending(p bool)
 
 	// SetOnChange registers a callback invoked on every state change so that

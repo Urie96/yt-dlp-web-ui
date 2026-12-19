@@ -56,12 +56,7 @@ const AppActions: React.FC = () => {
   const serverAddr = useAtomValue(serverURL)
   const hasDownloads = downloads._tag === 'Some' && downloads.value.length > 0
 
-  // Failsafe: never leave the blocking backdrop on screen if the backend does
-  // not answer.
-  const startLoading = () => {
-    setIsLoading(true)
-    window.setTimeout(() => setIsLoading(false), 10_000)
-  }
+  const startLoading = () => setIsLoading(true)
 
   const closeMenu = () => setMenuAnchor(null)
 
@@ -121,8 +116,12 @@ const AppActions: React.FC = () => {
           onClick={async () => {
             closeMenu()
             startLoading()
-            await client.clearCompleted()
-            pushMessage('已清除已完成的下载', 'info')
+            try {
+              await client.clearCompleted()
+              pushMessage('已清除已完成的下载', 'info')
+            } finally {
+              setIsLoading(false)
+            }
           }}
         >
           <ListItemIcon><ClearAllIcon fontSize="small" /></ListItemIcon>
@@ -169,17 +168,13 @@ const AppActions: React.FC = () => {
       <Suspense fallback={null}>
         <DownloadDialog
           open={openDownload}
-          onClose={() => {
-            setOpenDownload(false)
-            startLoading()
-          }}
+          onClose={() => setOpenDownload(false)}
           onDownloadStart={(urls) => {
             pushMessage(
               urls.length > 1 ? `已提交 ${urls.length} 个下载` : `已提交 ${urls[0]}`,
               'info'
             )
             setOpenDownload(false)
-            startLoading()
           }}
         />
         <TemplatesEditor open={openEditor} onClose={() => setOpenEditor(false)} />
@@ -204,8 +199,12 @@ const AppActions: React.FC = () => {
             onClick={async () => {
               setOpenKillAll(false)
               startLoading()
-              await client.killAll()
-              pushMessage('已中止全部下载', 'info')
+              try {
+                await client.killAll()
+                pushMessage('已中止全部下载', 'info')
+              } finally {
+                setIsLoading(false)
+              }
             }}
           >
             全部中止

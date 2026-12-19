@@ -139,5 +139,15 @@ const statusLabels: Record<StatusKind, string> = {
 
 export const statusLabel = (r: RPCResult) => statusLabels[statusKind(r)]
 
-export const downloadTitle = (r: RPCResult) =>
-  r.info.title || r.info.url || '未知标题'
+export const downloadTitle = (r: RPCResult) => {
+  if (r.info.title) return r.info.title
+
+  // Older snapshots may lack metadata; the saved filename still carries the
+  // real title (yt-dlp uses %(title)s.%(ext)s by default).
+  const saved = r.output?.savedFilePath ?? ''
+  const base = saved.split(/[\\/]/).pop() ?? ''
+  const stem = base.replace(/\.[^.]+$/, '')
+  if (stem) return stem
+
+  return r.info.url || '未知标题'
+}
