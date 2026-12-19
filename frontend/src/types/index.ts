@@ -7,6 +7,7 @@ export type RPCMethods =
   | "Service.ExecPlaylist"
   | "Service.DirectoryTree"
   | "Service.ClearCompleted"
+  | "Service.Retry"
 
 export type RPCRequest = {
   method: RPCMethods

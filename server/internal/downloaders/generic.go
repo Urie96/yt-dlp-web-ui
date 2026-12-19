@@ -468,4 +468,29 @@ func (g *GenericDownloader) RestoreFromSnapshot(snap *internal.ProcessSnapshot) 
 	return nil
 }
 
+// ResetForRetry clears the terminal error state so the same job can be
+// queued again after a failed attempt. The id, URL, metadata and output
+// template are kept; only the stale progress and saved path are discarded.
+func (g *GenericDownloader) ResetForRetry() error {
+	if g.URL == "" {
+		return errors.New("download URL is missing")
+	}
+
+	g.progressMu.Lock()
+	g.progress = internal.DownloadProgress{Status: internal.StatusPending}
+	g.progressMu.Unlock()
+
+	g.mutex.Lock()
+	g.Completed = false
+	g.Pending = false
+	g.mutex.Unlock()
+
+	g.stateMu.Lock()
+	g.output.SavedFilePath = ""
+	g.stateMu.Unlock()
+
+	g.notifyChange()
+	return nil
+}
+
 func (g *GenericDownloader) IsCompleted() bool { return g.isCompleted() }

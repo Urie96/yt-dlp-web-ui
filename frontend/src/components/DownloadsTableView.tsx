@@ -4,6 +4,7 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload'
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
 import SmartDisplayIcon from '@mui/icons-material/SmartDisplay'
 import StopCircleIcon from '@mui/icons-material/StopCircle'
+import ReplayIcon from '@mui/icons-material/Replay'
 import TaskAltIcon from '@mui/icons-material/TaskAlt'
 import {
   Box,
@@ -214,6 +215,17 @@ const DownloadsTableView: React.FC = () => {
         </TableCell>
         <TableCell align="right">
           <ButtonGroup>
+            {errored &&
+              <Tooltip title="重试下载">
+                <IconButton
+                  size="small"
+                  onClick={() => client.retry(download.id)}
+                  aria-label={`重试「${title}」的下载`}
+                >
+                  <ReplayIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            }
             <Tooltip title={completed || errored ? '清除记录' : '中止下载'}>
               <IconButton
                 size="small"

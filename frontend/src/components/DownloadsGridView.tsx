@@ -3,7 +3,7 @@ import { useAtomValue } from 'jotai'
 import { useTransition } from 'react'
 import { filteredDownloadsState } from '../atoms/downloads'
 import { useToast } from '../hooks/toast'
-import { isTerminal } from '../utils'
+import { downloadTitle, isTerminal } from '../utils'
 import { useRPC } from '../hooks/useRPC'
 import { RPCResult } from '../types'
 import DownloadCard from './DownloadCard'
@@ -31,6 +31,10 @@ const DownloadsGridView: React.FC = () => {
                 download={download}
                 onStop={() => startTransition(async () => {
                   await stop(download)
+                })}
+                onRetry={() => startTransition(async () => {
+                  await client.retry(download.id)
+                  pushMessage(`已重新提交「${downloadTitle(download)}」`, 'info')
                 })}
                 onCopy={() => pushMessage("复制 URL 到剪贴板", 'info')}
               />

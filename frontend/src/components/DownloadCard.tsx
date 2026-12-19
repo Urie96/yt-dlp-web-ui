@@ -34,14 +34,16 @@ import ClearIcon from '@mui/icons-material/Clear'
 import StopCircleIcon from '@mui/icons-material/StopCircle'
 import OpenInBrowserIcon from '@mui/icons-material/OpenInBrowser'
 import SaveAltIcon from '@mui/icons-material/SaveAlt'
+import ReplayIcon from '@mui/icons-material/Replay'
 
 type Props = {
   download: RPCResult
   onStop: () => void
+  onRetry: () => void
   onCopy: () => void
 }
 
-const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
+const DownloadCard: React.FC<Props> = ({ download, onStop, onRetry, onCopy }) => {
   const serverAddr = useAtomValue(serverURL)
 
   const isCompleted = () => isCompletedDownload(download)
@@ -163,6 +165,16 @@ const DownloadCard: React.FC<Props> = ({ download, onStop, onCopy }) => {
         </CardContent>
       </CardActionArea>
       <CardActions>
+        {isErrored &&
+          <Tooltip title="重试下载">
+            <IconButton
+              onClick={onRetry}
+              aria-label={`重试「${title}」的下载`}
+            >
+              <ReplayIcon />
+            </IconButton>
+          </Tooltip>
+        }
         {isCompleted() || isErrored ?
           <Tooltip title="从列表中清除">
             <IconButton

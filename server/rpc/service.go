@@ -148,6 +148,31 @@ func (s *Service) KillAll(args NoArgs, killed *string) error {
 	return nil
 }
 
+// Retry queues a failed download again using its original URL, args and
+// output template while keeping the same id so the UI row updates in place.
+func (s *Service) Retry(args string, result *string) error {
+	dl, err := s.db.Get(args)
+	if err != nil {
+		return err
+	}
+
+	if dl == nil {
+		return errors.New("nil process")
+	}
+
+	if dl.Status().Progress.Status != internal.StatusErrored {
+		return errors.New("only failed downloads can be retried")
+	}
+
+	if err := dl.ResetForRetry(); err != nil {
+		return err
+	}
+
+	s.mq.Publish(dl)
+	*result = dl.GetId()
+	return nil
+}
+
 // Remove a process from the db rendering it unusable if active
 func (s *Service) Clear(args string, killed *string) error {
 	slog.Info("Clearing process with id", slog.String("id", args))

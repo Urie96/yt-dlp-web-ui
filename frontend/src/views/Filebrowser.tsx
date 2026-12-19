@@ -2,7 +2,12 @@ import {
   Backdrop,
   Box,
   Button,
+  Card,
+  CardActionArea,
+  CardActions,
+  CardContent,
   Checkbox,
+  Chip,
   CircularProgress,
   Container,
   Dialog,
@@ -10,9 +15,8 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  List,
-  ListItem,
-  ListItemButton,
+  Grid2,
+  IconButton,
   ListItemIcon,
   ListItemText,
   MenuItem,
@@ -21,6 +25,8 @@ import {
   SpeedDial,
   SpeedDialAction,
   SpeedDialIcon,
+  Stack,
+  Tooltip,
   Typography
 } from '@mui/material'
 
@@ -40,20 +46,50 @@ import { useObservable } from '../hooks/observable'
 import { useToast } from '../hooks/toast'
 import { ffetch } from '../lib/httpClient'
 import { DirectoryEntry } from '../types'
-import { base64URLEncode, formatSize } from '../utils'
+import { base64URLEncode, ellipsis, formatSize } from '../utils'
 import { useAtomValue } from 'jotai'
 
 
-const FileTypeIcon: React.FC<{ file: DirectoryEntry; serverAddr: string }> = ({ file, serverAddr }) => {
+const coverSx = {
+  aspectRatio: '16 / 9',
+  width: '100%',
+  maxHeight: 240,
+  bgcolor: 'action.hover',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const
+
+const FileCover: React.FC<{ file: DirectoryEntry; serverAddr: string }> = ({ file, serverAddr }) => {
   const [thumbnailFailed, setThumbnailFailed] = useState(false)
 
   useEffect(() => {
     setThumbnailFailed(false)
   }, [file.path, file.modTime])
 
-  if (file.isDirectory) return <FolderIcon />
-  if (!file.isVideo) return <InsertDriveFileIcon />
-  if (thumbnailFailed) return <VideoFileIcon />
+  if (file.isDirectory) {
+    return (
+      <Box sx={coverSx}>
+        <FolderIcon sx={{ fontSize: 56, color: 'text.secondary', opacity: 0.7 }} aria-hidden="true" />
+      </Box>
+    )
+  }
+
+  if (!file.isVideo) {
+    return (
+      <Box sx={coverSx}>
+        <InsertDriveFileIcon sx={{ fontSize: 56, color: 'text.secondary', opacity: 0.7 }} aria-hidden="true" />
+      </Box>
+    )
+  }
+
+  if (thumbnailFailed) {
+    return (
+      <Box sx={coverSx}>
+        <VideoFileIcon sx={{ fontSize: 56, color: 'text.secondary', opacity: 0.7 }} aria-hidden="true" />
+      </Box>
+    )
+  }
 
   return (
     <Box
@@ -63,12 +99,9 @@ const FileTypeIcon: React.FC<{ file: DirectoryEntry; serverAddr: string }> = ({ 
       loading="lazy"
       onError={() => setThumbnailFailed(true)}
       sx={{
-        width: 64,
-        height: 36,
-        borderRadius: 1,
-        objectFit: 'cover',
-        bgcolor: 'action.hover',
+        ...coverSx,
         display: 'block',
+        objectFit: 'cover',
       }}
     />
   )
@@ -246,16 +279,9 @@ export default function Downloaded() {
       >
         <CircularProgress color="primary" />
       </Backdrop>
-      <Paper
-        sx={{
-          p: 2,
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-        onClick={() => setShowMenu(false)}
-      >
-        {loadError
-          ? (
+      {loadError
+        ? (
+          <Paper sx={{ p: 2, display: 'flex', flexDirection: 'column' }}>
             <Box
               role="alert"
               sx={{
@@ -282,62 +308,109 @@ export default function Downloaded() {
                 重试
               </Button>
             </Box>
-          )
-          : (
-            <List sx={{ width: '100%', bgcolor: 'background.paper' }}>
-              {selectable.length === 0 && (
-                <Typography role="status" color="text.secondary" sx={{ px: 2, py: 4 }}>
+          </Paper>
+        )
+        : (
+          <>
+            {selectable.length === 0 && (
+              <Paper sx={{ p: 2 }}>
+                <Typography role="status" color="text.secondary">
                   未找到文件
                 </Typography>
-              )}
-          {selectable.map((file, idx) => (
-            <ListItem
-              onContextMenu={(e) => {
-                e.preventDefault()
-                setCurrentFile(file)
-                setMenuPos({ x: e.clientX, y: e.clientY })
-                setShowMenu(true)
-              }}
-              key={idx}
-              secondaryAction={
-                <div>
-                  {!file.isDirectory && <Typography
-                    variant="caption"
-                    component="span"
-                  >
-                    {formatSize(file.size)}
-                  </Typography>
-                  }
-                  {!file.isDirectory && <>
-                    <Checkbox
-                      edge="end"
-                      checked={file.selected}
-                      onChange={() => addSelected(file.name)}
-                      inputProps={{ 'aria-label': `选择「${file.name}」` }}
-                    />
-                  </>}
-                </div>
-              }
-              disablePadding
+              </Paper>
+            )}
+            <Grid2
+              container
+              spacing={2}
+              columns={{ xs: 4, sm: 8, md: 12, xl: 12 }}
             >
-              <ListItemButton onClick={
-                () => file.isDirectory
-                  ? onFolderClick(file.path)
-                  : onFileClick(file.path)
-              }>
-                <ListItemIcon sx={{ minWidth: file.isVideo ? 76 : 36 }}>
-                  <FileTypeIcon file={file} serverAddr={serverAddr} />
-                </ListItemIcon>
-                <ListItemText
-                  primary={file.name}
-                  secondary={file.name != '..' && new Date(file.modTime).toLocaleString()}
-                />
-              </ListItemButton>
-            </ListItem>
+              {selectable.map((file, idx) => (
+                <Grid2
+                  size={{ xs: 4, sm: 8, md: 6, xl: 4 }}
+                  key={file.path || idx}
+                >
+                  <Card
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      setCurrentFile(file)
+                      setMenuPos({ x: e.clientX, y: e.clientY })
+                      setShowMenu(true)
+                    }}
+                  >
+                    <CardActionArea
+                      onClick={() => file.isDirectory
+                        ? onFolderClick(file.path)
+                        : onFileClick(file.path)}
+                      aria-label={file.isDirectory
+                        ? `打开文件夹「${file.name}」`
+                        : `播放「${file.name}」`}
+                    >
+                      <FileCover file={file} serverAddr={serverAddr} />
+                      <CardContent>
+                        <Typography
+                          gutterBottom
+                          variant="h6"
+                          component="div"
+                          title={file.name}
+                          sx={{ wordBreak: 'break-word' }}
+                        >
+                          {ellipsis(file.name, 100)}
+                        </Typography>
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                          {file.isDirectory
+                            ? <Chip label={file.name === '..' ? '上一级' : '文件夹'} size="small" />
+                            : <Typography variant="body2" color="text.secondary">
+                                {formatSize(file.size)}
+                              </Typography>
+                          }
+                          {file.name !== '..' && file.modTime !== '' && (
+                            <Typography variant="body2" color="text.secondary">
+                              {new Date(file.modTime).toLocaleString()}
+                            </Typography>
+                          )}
+                        </Stack>
+                      </CardContent>
+                    </CardActionArea>
+                    <CardActions disableSpacing>
+                      {!file.isDirectory && (
+                        <Checkbox
+                          edge="start"
+                          size="small"
+                          checked={file.selected}
+                          onChange={() => addSelected(file.name)}
+                          inputProps={{ 'aria-label': `选择「${file.name}」` }}
+                        />
+                      )}
+                      <Box sx={{ flexGrow: 1 }} />
+                      {!file.isDirectory && (
+                        <>
+                          <Tooltip title="下载此文件">
+                            <IconButton
+                              size="small"
+                              onClick={() => downloadFile(file.path)}
+                              aria-label={`下载「${file.name}」`}
+                            >
+                              <DownloadIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="删除此文件">
+                            <IconButton
+                              size="small"
+                              onClick={() => deleteFile(file)}
+                              aria-label={`删除「${file.name}」`}
+                            >
+                              <DeleteForeverIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </>
+                      )}
+                    </CardActions>
+                  </Card>
+                </Grid2>
               ))}
-            </List>
-          )}
-      </Paper>
+            </Grid2>
+          </>
+        )}
       <SpeedDial
         ariaLabel='archive actions'
         sx={{ position: 'absolute', bottom: 64, right: 24 }}

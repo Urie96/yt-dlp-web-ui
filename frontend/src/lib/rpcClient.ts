@@ -106,6 +106,13 @@ export class RPCClient {
     })
   }
 
+  public retry(id: string) {
+    return this.sendHTTP({
+      method: 'Service.Retry',
+      params: [id],
+    })
+  }
+
   public clear(id: string) {
     return this.sendHTTP({
       method: 'Service.Clear',

@@ -22,6 +22,7 @@ type Downloader interface {
 
 	IsCompleted() bool
 	Complete()
+	ResetForRetry() error
 
 	UpdateSavedFilePath(path string)
 
