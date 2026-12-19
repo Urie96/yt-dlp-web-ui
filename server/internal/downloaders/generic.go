@@ -457,6 +457,12 @@ func (g *GenericDownloader) RestoreFromSnapshot(snap *internal.ProcessSnapshot) 
 
 	g.progressMu.Lock()
 	g.progress = s.Progress
+	// Clear speeds left behind by older snapshots; otherwise completed jobs
+	// keep inflating the total download speed forever.
+	if g.progress.Status == internal.StatusCompleted || g.progress.Status == internal.StatusErrored {
+		g.progress.Speed = 0
+		g.progress.ETA = 0
+	}
 	g.progressMu.Unlock()
 
 	return nil

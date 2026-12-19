@@ -295,7 +295,8 @@ func ThumbnailFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%d", filename, fi.ModTime().UnixNano(), fi.Size()))))
+	// v2: ffmpeg frames now seek past the opening black/logo frame.
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v2:%s:%d:%d", filename, fi.ModTime().UnixNano(), fi.Size()))))
 	path := filepath.Join(config.Instance().Paths.LocalDatabasePath, "thumbnails", "files", key+".jpg")
 
 	if thumbnails.Serve(w, r, path) {

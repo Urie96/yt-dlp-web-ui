@@ -6,12 +6,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -108,7 +110,9 @@ func WriteAtomic(path string, data []byte) error {
 }
 
 // ExtractVideoFrame uses ffmpeg to create a 640px-wide JPEG cover from the
-// video. It retries at 0s for clips shorter than one second.
+// video. It seeks a little way into the video (10%, clamped to 3s..30s)
+// instead of using the opening frame, which is very often a black screen or
+// an intro/logo shared by many videos.
 func ExtractVideoFrame(ctx context.Context, videoPath, dest string) error {
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
@@ -122,7 +126,7 @@ func ExtractVideoFrame(ctx context.Context, videoPath, dest string) error {
 	tmp := dest + ".frame.jpg"
 	os.Remove(tmp)
 
-	for _, seek := range []string{"00:00:01", "00:00:00"} {
+	for _, seek := range frameSeekCandidates(ctx, videoPath) {
 		cctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 		cmd := exec.CommandContext(cctx, ffmpeg,
 			"-y", "-loglevel", "error",
@@ -148,4 +152,67 @@ func ExtractVideoFrame(ctx context.Context, videoPath, dest string) error {
 	}
 
 	return errors.New("ffmpeg failed to extract a frame")
+}
+
+func frameSeekCandidates(ctx context.Context, videoPath string) []string {
+	duration := probeDuration(ctx, videoPath)
+	if duration <= 0 {
+		return []string{"00:00:10", "00:00:03", "00:00:00"}
+	}
+
+	target := duration * 0.1
+	if target < 3 {
+		target = duration * 0.25
+	}
+	if target > 30 {
+		target = 30
+	}
+	if target > duration-0.5 {
+		target = duration * 0.5
+	}
+
+	candidates := []string{fmt.Sprintf("%.3f", target)}
+	for _, fallback := range []string{"00:00:30", "00:00:10", "00:00:03", "00:00:00"} {
+		secs := seekSeconds(fallback)
+		if secs < duration-0.1 {
+			candidates = append(candidates, fallback)
+		}
+	}
+	return candidates
+}
+
+func seekSeconds(s string) float64 {
+	parts := strings.Split(s, ":")
+	if len(parts) != 3 {
+		return 0
+	}
+	h, _ := strconv.ParseFloat(parts[0], 64)
+	m, _ := strconv.ParseFloat(parts[1], 64)
+	sec, _ := strconv.ParseFloat(parts[2], 64)
+	return h*3600 + m*60 + sec
+}
+
+func probeDuration(ctx context.Context, videoPath string) float64 {
+	ffprobe, err := exec.LookPath("ffprobe")
+	if err != nil {
+		return 0
+	}
+
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(cctx, ffprobe,
+		"-v", "error",
+		"-show_entries", "format=duration",
+		"-of", "default=nw=1:nk=1",
+		videoPath,
+	).Output()
+	if err != nil {
+		return 0
+	}
+
+	d, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
+	if err != nil || d <= 0 {
+		return 0
+	}
+	return d
 }

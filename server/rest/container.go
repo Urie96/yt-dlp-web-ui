@@ -20,6 +20,7 @@ func ApplyRouter(args *ContainerArgs) func(chi.Router) {
 		r.Post("/execPlaylist", h.ExecPlaylist())
 		r.Get("/running", h.Running())
 		r.Get("/events", h.Events())
+		r.Get("/thumbnails/{id}", h.Thumbnail())
 		r.Get("/version", h.GetVersion())
 		r.Get("/cookies", h.GetCookies())
 		r.Post("/cookies", h.SetCookies())

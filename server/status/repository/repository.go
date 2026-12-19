@@ -20,6 +20,9 @@ func (r *Repository) DownloadSpeed(ctx context.Context) int64 {
 	var downloadSpeed float64
 
 	for _, p := range *processes {
+		if p.Progress.Status != internal.StatusDownloading {
+			continue
+		}
 		downloadSpeed += p.Progress.Speed
 	}
 
